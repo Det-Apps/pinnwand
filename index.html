@@ -37,6 +37,47 @@
   #newGroup { width: 130px; }
   #toolbar label { font-size: 13px; color: #ccc; display: flex; align-items: center; gap: 4px; }
   #status { font-size: 12px; color: #9e9e9e; }
+  #menuBar {
+    padding: 6px 12px;
+    background: #2b2b2b;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 13px;
+  }
+  #menuBar #status { margin-left: auto; }
+  #menuBar button { padding: 4px 10px; border: none; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; }
+  #menu.hidden { display: none; }
+  .gmenu {
+    position: fixed;
+    background: #fff;
+    color: #222;
+    border: 1px solid #999;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    padding: 6px;
+    min-width: 180px;
+    font-size: 14px;
+    z-index: 2000;
+  }
+  .gmenu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 7px 8px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 4px;
+  }
+  .gmenu button:hover { background: #eee; }
+  .gmenu button.active { font-weight: bold; }
+  .gmenu .sep { height: 1px; background: #ddd; margin: 4px 0; }
+  .gmenu input { width: 100%; padding: 7px; font-size: 14px; border: 1px solid #aaa; border-radius: 4px; }
+  #board { touch-action: manipulation; }
   #userInfo { font-size: 12px; color: #ccc; }
   #logout { font-size: 12px; padding: 4px 10px; }
   #login {
@@ -286,6 +327,15 @@
   </div>
 </div>
 
+<div id="menuBar">
+  <strong>Aufgaben-Pinnwand</strong>
+  <span id="status">Verbinde …</span>
+  <span id="userInfo"></span>
+  <button id="logout" style="display:none">Abmelden</button>
+  <button id="menuToggle">Menü ▲</button>
+</div>
+
+<div id="menu">
 <div id="toolbar">
   <input id="newText" placeholder="Aufgabe eingeben …">
   <select id="newDuration"></select>
@@ -295,14 +345,13 @@
   <button id="addNote">+ Post-it</button>
   <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
   <span id="userInfo"></span>
-  <button id="logout" style="display:none">Abmelden</button>
-  <span id="status">Verbinde …</span>
 </div>
 
 <div id="filterBar">
   <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
   <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
   <button id="showAll">Alle anzeigen</button>
+</div>
 </div>
 
 <div id="main">
@@ -335,6 +384,53 @@
   }
   narrowMQ.addEventListener('change', () => updateFilter());
   applyLayoutMode();
+
+  // Menü ein- und ausklappen (auf dem Smartphone startet es eingeklappt)
+  const menuEl = document.getElementById('menu');
+  const menuToggle = document.getElementById('menuToggle');
+  function setMenu(open) {
+    menuEl.classList.toggle('hidden', !open);
+    menuToggle.textContent = open ? 'Menü ▲' : 'Menü ▼';
+  }
+  menuToggle.addEventListener('click', () => setMenu(menuEl.classList.contains('hidden')));
+  setMenu(!narrowMQ.matches);
+
+  // Doppelklick oder Doppeltipp auf die freie Fläche legt ein neues Post-it an
+  let pendingEdit = null; // id des neuen Post-its, der direkt zum Benennen geöffnet wird
+  let lastTap = { t: 0, x: 0, y: 0 };
+  canvas.addEventListener('pointerup', e => {
+    if (e.target !== canvas) return;
+    const now = Date.now();
+    const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    if (now - lastTap.t < 350 && close) {
+      lastTap = { t: 0, x: 0, y: 0 };
+      createNoteAt(e);
+    } else {
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
+    }
+  });
+
+  function createNoteAt(e) {
+    if (!notesRef) return;
+    const c = canvas.getBoundingClientRect();
+    const listMode = document.body.classList.contains('list');
+    const pos = listMode
+      ? findFreePosition()
+      : { x: Math.max(0, e.clientX - c.left - NOTE_W / 2), y: Math.max(0, e.clientY - c.top - NOTE_H / 2) };
+    const ref = notesRef.doc();
+    pendingEdit = ref.id;
+    ref.set({
+      text: 'Neue Aufgabe',
+      minutes: CATEGORIES[0].min,
+      group: '',
+      due: null,
+      x: pos.x,
+      y: pos.y,
+      archived: false,
+      fresh: false,
+      createdAt: Date.now()
+    });
+  }
   // Beim Drehen des Geräts oder Ändern des Fensters die Fläche neu berechnen
   window.addEventListener('resize', () => updateFilter());
   const newText = document.getElementById('newText');
@@ -646,6 +742,77 @@
     ids.forEach((id, i) => { els.get(id).style.order = list ? i : ''; });
   }
 
+  /* ===== Gruppenauswahl am Post-it ===== */
+  // Das Menü wird im Skript erzeugt, damit es unabhängig von der Reihenfolge im HTML verfügbar ist
+  const groupMenu = document.createElement('div');
+  groupMenu.className = 'gmenu';
+  groupMenu.style.display = 'none';
+  document.body.appendChild(groupMenu);
+
+  function closeGroupMenu() {
+    groupMenu.style.display = 'none';
+    groupMenu.innerHTML = '';
+  }
+
+  // Schließen beim Klick außerhalb des Menüs
+  document.addEventListener('pointerdown', e => {
+    if (groupMenu.style.display !== 'none' && !groupMenu.contains(e.target)) closeGroupMenu();
+  });
+
+  function positionGroupMenu(anchor) {
+    groupMenu.style.display = 'block';
+    const r = anchor.getBoundingClientRect();
+    const mw = groupMenu.offsetWidth;
+    const mh = groupMenu.offsetHeight;
+    let left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8));
+    let top = r.bottom + 4;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    groupMenu.style.left = left + 'px';
+    groupMenu.style.top = top + 'px';
+  }
+
+  function openGroupMenu(id, anchor) {
+    const current = items.get(id)?.group || '';
+    const groups = [...new Set([...items.values()].map(x => x.group || '').filter(g => g !== ''))]
+      .sort((a, b) => a.localeCompare(b, 'de'));
+
+    const choose = name => {
+      notesRef.doc(id).update({ group: name });
+      closeGroupMenu();
+    };
+    const addBtn = (label, onClick, active = false) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (active) b.classList.add('active');
+      b.addEventListener('click', onClick);
+      groupMenu.appendChild(b);
+    };
+    const addSep = () => {
+      const s = document.createElement('div');
+      s.className = 'sep';
+      groupMenu.appendChild(s);
+    };
+    const showNewInput = () => {
+      groupMenu.innerHTML = '';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Gruppenname';
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && input.value.trim()) choose(input.value.trim());
+        if (e.key === 'Escape') closeGroupMenu();
+      });
+      groupMenu.appendChild(input);
+      input.focus();
+    };
+
+    groupMenu.innerHTML = '';
+    groups.forEach(g => addBtn(g, () => choose(g), g === current));
+    if (groups.length) addSep();
+    if (current) addBtn('Keine Gruppe', () => choose(''));
+    addBtn('Neu …', showNewInput);
+    positionGroupMenu(anchor);
+  }
+
   /* ===== Post-its ===== */
   let zCounter = 1;
 
@@ -706,10 +873,9 @@
       notesRef.doc(id).delete();
     });
 
-    grp.addEventListener('click', () => {
-      const d = items.get(id);
-      const v = prompt('Gruppe (leer lassen zum Entfernen):', d.group || '');
-      if (v !== null) notesRef.doc(id).update({ group: v.trim() });
+    grp.addEventListener('click', e => {
+      e.stopPropagation();
+      openGroupMenu(id, grp);
     });
 
     due.addEventListener('click', () => {
@@ -734,6 +900,20 @@
     makeDraggable(note, body, id);
     canvas.appendChild(note);
     els.set(id, note);
+
+    // Neu angelegt über Doppelklick: sofort zum Benennen öffnen
+    if (id === pendingEdit) {
+      pendingEdit = null;
+      setTimeout(() => {
+        body.contentEditable = true;
+        body.focus();
+        const range = document.createRange();
+        range.selectNodeContents(body);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }, 0);
+    }
   }
 
   function removeEl(id) {
@@ -935,5 +1115,6 @@
 
   updateFilter();
 </script>
+<div id="groupMenu" class="gmenu" style="display:none"></div>
 </body>
 </html>
