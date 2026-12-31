@@ -149,7 +149,7 @@
     background: #f7f7f5;
   }
 
-  #archive {
+  #archive, #chronik {
     width: 250px;
     background: #f2f2f2;
     border-left: 2px solid #3a3a3a;
@@ -157,15 +157,15 @@
     flex-direction: column;
     min-height: 0;
   }
-  #archive.hidden { display: none; }
-  #archive h2 {
+  #archive.hidden, #chronik.hidden { display: none; }
+  #archive h2, #chronik h2 {
     margin: 0;
     padding: 10px 12px;
     font-size: 15px;
     background: #e0e0e0;
     border-bottom: 1px solid #ccc;
   }
-  #archiveList {
+  #archiveList, #chronikList {
     flex: 1;
     overflow-y: auto;
     padding: 10px;
@@ -191,6 +191,7 @@
     font-size: 12px;
   }
   .arch-empty { color: #888; font-size: 13px; padding: 6px; }
+  .chron-day { font-weight: bold; font-size: 13px; color: #333; margin-top: 6px; }
 
   .note {
     position: absolute;
@@ -314,7 +315,7 @@
   }
   @media (max-width: 899px) {
     #main { position: relative; }
-    #archive {
+    #archive, #chronik {
       position: absolute;
       top: 0;
       right: 0;
@@ -360,6 +361,7 @@
   <label>Erledigt bis <input id="newDue" type="date"></label>
   <button id="addNote">+ Post-it</button>
   <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
+  <button id="toggleChronik">Chronik</button>
   <span id="userInfo"></span>
 </div>
 
@@ -376,6 +378,10 @@
   <aside id="archive" class="hidden">
     <h2>Ablage (erledigt)</h2>
     <div id="archiveList"></div>
+  </aside>
+  <aside id="chronik" class="hidden">
+    <h2>Chronik (letzte 7 Tage)</h2>
+    <div id="chronikList"></div>
   </aside>
 </div>
 
@@ -713,7 +719,16 @@
   });
 
   document.getElementById('toggleArchive').addEventListener('click', () => {
-    archivePanel.classList.toggle('hidden');
+    const opening = archivePanel.classList.contains('hidden');
+    archivePanel.classList.toggle('hidden', !opening);
+    if (opening) chronikPanel.classList.add('hidden');
+  });
+
+  document.getElementById('toggleChronik').addEventListener('click', () => {
+    const opening = chronikPanel.classList.contains('hidden');
+    chronikPanel.classList.toggle('hidden', !opening);
+    if (opening) archivePanel.classList.add('hidden');
+    renderChronik();
   });
 
   // Gruppen-Chips aus den vorhandenen Gruppen aufbauen
@@ -754,6 +769,7 @@
     els.forEach((_, id) => applyNote(id));
     applyListOrder();
     renderArchive();
+    renderChronik();
   }
 
   // In der Listenansicht: Reihenfolge von oben nach unten, dann links nach rechts
@@ -897,7 +913,7 @@
     });
 
     done.addEventListener('click', () => {
-      notesRef.doc(id).update({ archived: true });
+      notesRef.doc(id).update({ archived: true, doneAt: Date.now() });
     });
 
     del.addEventListener('click', () => {
@@ -1123,6 +1139,65 @@
       card.append(meta, text, actions);
       archiveList.appendChild(card);
     });
+  }
+
+  /* ===== Chronik: erledigte Aufgaben der letzten 7 Tage, nach Tagen gruppiert ===== */
+  const chronikPanel = document.getElementById('chronik');
+  const chronikList = document.getElementById('chronikList');
+
+  function renderChronik() {
+    if (chronikPanel.classList.contains('hidden')) return;
+    chronikList.innerHTML = '';
+
+    const startToday = new Date();
+    startToday.setHours(0, 0, 0, 0);
+    const cutoff = startToday.getTime() - 6 * 86400000;
+    const doneItems = [...items.values()].filter(d =>
+      d.archived && d.doneAt && d.doneAt >= cutoff && isVisible(d)
+    );
+
+    if (doneItems.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'arch-empty';
+      empty.textContent = 'Keine erledigten Aufgaben in den letzten 7 Tagen.';
+      chronikList.appendChild(empty);
+      return;
+    }
+
+    for (let i = 0; i < 7; i++) {
+      const dayStart = startToday.getTime() - i * 86400000;
+      const dayEnd = dayStart + 86400000;
+      const dayItems = doneItems
+        .filter(d => d.doneAt >= dayStart && d.doneAt < dayEnd)
+        .sort((a, b) => b.doneAt - a.doneAt);
+      if (dayItems.length === 0) continue;
+
+      const heading = document.createElement('div');
+      heading.className = 'chron-day';
+      heading.textContent = i === 0 ? 'Heute'
+        : i === 1 ? 'Gestern'
+        : new Date(dayStart).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' });
+      chronikList.appendChild(heading);
+
+      dayItems.forEach(d => {
+        const idx = catIndex(d.minutes);
+        const card = document.createElement('div');
+        card.className = 'arch-item';
+        card.style.background = CATEGORIES[idx].color;
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const time = new Date(d.doneAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        meta.textContent = time + ' · ' + CATEGORIES[idx].label + (d.group ? ' · ' + d.group : '');
+
+        const text = document.createElement('div');
+        text.className = 'text';
+        text.textContent = d.text;
+
+        card.append(meta, text);
+        chronikList.appendChild(card);
+      });
+    }
   }
 
   /* ===== Neue Aufgabe ===== */
