@@ -913,7 +913,7 @@
     });
 
     done.addEventListener('click', () => {
-      notesRef.doc(id).update({ archived: true, doneAt: Date.now() });
+      notesRef.doc(id).update({ archived: true, doneAt: Date.now(), removedFromArchive: false });
     });
 
     del.addEventListener('click', () => {
@@ -1085,7 +1085,7 @@
 
   /* ===== Ablage ===== */
   function renderArchive() {
-    const archived = [...items].filter(([, d]) => d.archived);
+    const archived = [...items].filter(([, d]) => d.archived && !d.removedFromArchive);
     archiveCount.textContent = archived.length;
     archiveList.innerHTML = '';
 
@@ -1133,7 +1133,8 @@
 
       const remove = document.createElement('button');
       remove.textContent = 'Löschen';
-      remove.addEventListener('click', () => notesRef.doc(id).delete());
+      // Nur aus der Ablage ausblenden, der Eintrag bleibt in „Erledigt“ erhalten
+      remove.addEventListener('click', () => notesRef.doc(id).update({ removedFromArchive: true }));
 
       actions.append(reactivate, remove);
       card.append(meta, text, actions);
@@ -1152,8 +1153,9 @@
     const startToday = new Date();
     startToday.setHours(0, 0, 0, 0);
     const cutoff = startToday.getTime() - 6 * 86400000;
+    // Alle Aufgaben mit Erledigt-Zeitpunkt der letzten 7 Tage, unabhängig von Ablage oder Board
     const doneItems = [...items.values()].filter(d =>
-      d.archived && d.doneAt && d.doneAt >= cutoff && isVisible(d)
+      d.doneAt && d.doneAt >= cutoff && isVisible(d)
     );
 
     if (doneItems.length === 0) {
