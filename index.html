@@ -102,8 +102,10 @@
   #board {
     position: relative;
     flex: 1;
+    min-width: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
     background: #f7f7f5;
-    overflow: hidden;
   }
 
   #archive {
@@ -216,6 +218,8 @@
   }
   .note .due.overdue { background: #ff5252; color: #fff; }
   .note .due.empty { background: none; color: rgba(0,0,0,0.4); font-weight: normal; }
+  #canvas { position: relative; }
+  .note { touch-action: none; }
   .note.fresh {
     outline: 3px solid #ffb300;
     box-shadow: 0 0 14px 4px rgba(255, 179, 0, 0.7);
@@ -233,6 +237,36 @@
   }
   .note .body { white-space: pre-wrap; word-wrap: break-word; }
   .note .body[contenteditable="true"] { cursor: text; user-select: text; }
+  /* Listenansicht auf schmalen Bildschirmen: so viele Spalten wie passen (mind. 2 auf dem Smartphone) */
+  body.list #canvas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    padding: 12px;
+    width: 100% !important;
+    height: auto !important;
+  }
+  body.list .note {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: auto;
+    min-height: 120px;
+    transform: none !important;
+    touch-action: auto;
+  }
+  @media (max-width: 899px) {
+    #main { position: relative; }
+    #archive {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 360px;
+      z-index: 500;
+    }
+  }
 </style>
 </head>
 <body>
@@ -272,7 +306,7 @@
 </div>
 
 <div id="main">
-  <div id="board"></div>
+  <div id="board"><div id="canvas"></div></div>
   <aside id="archive" class="hidden">
     <h2>Ablage (erledigt)</h2>
     <div id="archiveList"></div>
@@ -292,6 +326,17 @@
   /* ==================================== */
 
   const board = document.getElementById('board');
+  const canvas = document.getElementById('canvas');
+
+  // Ab 900 px Breite: freie Pinnwand. Darunter: Listenansicht in Spalten.
+  const narrowMQ = window.matchMedia('(max-width: 899px)');
+  function applyLayoutMode() {
+    document.body.classList.toggle('list', narrowMQ.matches);
+  }
+  narrowMQ.addEventListener('change', () => updateFilter());
+  applyLayoutMode();
+  // Beim Drehen des Geräts oder Ändern des Fensters die Fläche neu berechnen
+  window.addEventListener('resize', () => updateFilter());
   const newText = document.getElementById('newText');
   const newDuration = document.getElementById('newDuration');
   const newGroup = document.getElementById('newGroup');
@@ -345,20 +390,38 @@
 
   // Sucht die erste freie Stelle auf der Pinnwand (von oben links)
   const NOTE_W = 180, NOTE_H = 140, GAP = 12;
+  function isFree(x, y, taken) {
+    return taken.every(d => Math.abs(d.x - x) >= NOTE_W + GAP || Math.abs(d.y - y) >= NOTE_H + GAP);
+  }
+  function scanFree(x0, x1, y0, y1, taken) {
+    for (let y = y0; y <= y1; y += 20)
+      for (let x = x0; x <= x1; x += 20)
+        if (isFree(x, y, taken)) return { x, y };
+    return null;
+  }
+  // Freie Stelle: zuerst im sichtbaren Bereich, dann auf der ganzen Fläche, sonst darunter
   function findFreePosition() {
-    const bw = board.clientWidth;
-    const bh = board.clientHeight;
     const taken = [...items.values()].filter(d => !d.archived);
-    for (let y = 16; y <= bh - NOTE_H - 16; y += 20) {
-      for (let x = 16; x <= bw - NOTE_W - 16; x += 20) {
-        const free = taken.every(d =>
-          Math.abs(d.x - x) >= NOTE_W + GAP || Math.abs(d.y - y) >= NOTE_H + GAP
-        );
-        if (free) return { x, y };
-      }
+    const vx = board.scrollLeft, vy = board.scrollTop;
+    const vw = board.clientWidth, vh = board.clientHeight;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    return scanFree(vx + 16, vx + vw - NOTE_W - 16, vy + 16, vy + vh - NOTE_H - 16, taken)
+      || scanFree(16, cw - NOTE_W - 16, 16, ch - NOTE_H - 16, taken)
+      || { x: 16, y: taken.reduce((m, d) => Math.max(m, d.y + NOTE_H), 0) + GAP };
+  }
+
+  // Die Fläche wächst mit dem Inhalt, mindestens aber so groß wie der sichtbare Bereich
+  function resizeCanvas() {
+    if (document.body.classList.contains('list')) {
+      canvas.style.width = '';
+      canvas.style.height = '';
+      return;
     }
-    // Fallback, falls die Pinnwand voll ist
-    return { x: 40 + Math.random() * 200, y: 40 + Math.random() * 150 };
+    const all = [...items.values()].filter(d => !d.archived);
+    const w = Math.max(board.clientWidth, ...all.map(d => d.x + NOTE_W + 40));
+    const h = Math.max(board.clientHeight, ...all.map(d => d.y + NOTE_H + 40));
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
   }
 
   /* ===== Firebase ===== */
@@ -562,10 +625,25 @@
   }
 
   function updateFilter() {
+    applyLayoutMode();
     durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
     renderGroupFilter();
+    resizeCanvas();
     els.forEach((_, id) => applyNote(id));
+    applyListOrder();
     renderArchive();
+  }
+
+  // In der Listenansicht: Reihenfolge von oben nach unten, dann links nach rechts
+  function applyListOrder() {
+    const list = document.body.classList.contains('list');
+    const ids = [...els.keys()].sort((a, b) => {
+      const da = items.get(a), db = items.get(b);
+      const ra = Math.floor(da.y / (NOTE_H + GAP));
+      const rb = Math.floor(db.y / (NOTE_H + GAP));
+      return ra !== rb ? ra - rb : da.x - db.x;
+    });
+    ids.forEach((id, i) => { els.get(id).style.order = list ? i : ''; });
   }
 
   /* ===== Post-its ===== */
@@ -611,8 +689,7 @@
     note.append(dur, body, done, del, grp, due, dueInput);
 
     [dur, done, del, grp, due, dueInput].forEach(el => {
-      el.addEventListener('mousedown', e => e.stopPropagation());
-      el.addEventListener('touchstart', e => e.stopPropagation());
+      el.addEventListener('pointerdown', e => e.stopPropagation());
     });
 
     dur.addEventListener('click', () => {
@@ -655,7 +732,7 @@
     });
 
     makeDraggable(note, body, id);
-    board.appendChild(note);
+    canvas.appendChild(note);
     els.set(id, note);
   }
 
@@ -724,14 +801,17 @@
 
     function start(e) {
       if (body.isContentEditable) return;
+      // In der Listenansicht nicht verschieben, dort scrollt die Seite normal
+      if (document.body.classList.contains('list')) return;
       // Erste Berührung entfernt die Markierung „neu“
       if (items.get(id)?.fresh) notesRef.doc(id).update({ fresh: false });
       dragging = true;
       moved = false;
       note.dataset.dragging = '1';
       const p = e.touches ? e.touches[0] : e;
-      offsetX = p.clientX - note.offsetLeft;
-      offsetY = p.clientY - note.offsetTop;
+      const c = canvas.getBoundingClientRect();
+      offsetX = (p.clientX - c.left) - note.offsetLeft;
+      offsetY = (p.clientY - c.top) - note.offsetTop;
       note.style.zIndex = zCounter++;
       e.preventDefault();
     }
@@ -740,11 +820,11 @@
       if (!dragging) return;
       moved = true;
       const p = e.touches ? e.touches[0] : e;
-      const r = board.getBoundingClientRect();
-      let x = p.clientX - r.left - offsetX;
-      let y = p.clientY - r.top - offsetY;
-      x = Math.max(0, Math.min(x, board.clientWidth - note.offsetWidth));
-      y = Math.max(0, Math.min(y, board.clientHeight - note.offsetHeight));
+      const c = canvas.getBoundingClientRect();
+      let x = p.clientX - c.left - offsetX;
+      let y = p.clientY - c.top - offsetY;
+      x = Math.max(0, Math.min(x, canvas.clientWidth - note.offsetWidth));
+      y = Math.max(0, Math.min(y, canvas.clientHeight - note.offsetHeight));
       note.style.left = x + 'px';
       note.style.top = y + 'px';
     }
@@ -761,12 +841,11 @@
       }
     }
 
-    note.addEventListener('mousedown', start);
-    note.addEventListener('touchstart', start, { passive: false });
-    document.addEventListener('mousemove', move);
-    document.addEventListener('touchmove', move, { passive: false });
-    document.addEventListener('mouseup', end);
-    document.addEventListener('touchend', end);
+    // Pointer-Ereignisse funktionieren für Maus, Finger und Stift gleich
+    note.addEventListener('pointerdown', start);
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
   }
 
   // Verbleibende Tage alle 30 Minuten aktualisieren
