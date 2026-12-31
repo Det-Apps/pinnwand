@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aufgaben-Pinnwand</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #toolbar {
+    padding: 8px 12px;
+    background: #3a3a3a;
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  #toolbar button, #toolbar select, #toolbar input {
+    padding: 6px 10px;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  #toolbar button { cursor: pointer; background: #fff; }
+  #newText { width: 200px; }
+  #newGroup { width: 130px; }
+  #toolbar label { font-size: 13px; color: #ccc; display: flex; align-items: center; gap: 4px; }
+  #status { font-size: 12px; color: #9e9e9e; }
+  #userInfo { font-size: 12px; color: #ccc; }
+  #logout { font-size: 12px; padding: 4px 10px; }
+  #login {
+    position: fixed;
+    inset: 0;
+    background: #f7f7f5;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .loginBox { text-align: center; color: #222; }
+  .loginBox input { width: 260px; padding: 8px; font-size: 15px; margin: 4px 0; border: 1px solid #aaa; border-radius: 4px; }
+  .loginButtons { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+  #loginError { color: #c62828; font-size: 14px; min-height: 20px; }
+  #forgotBtn { color: #1565c0; font-size: 14px; }
+  .loginBox h2 { margin-bottom: 6px; }
+  #login button {
+    padding: 10px 18px;
+    font-size: 16px;
+    border: none;
+    border-radius: 4px;
+    background: #3a3a3a;
+    color: #fff;
+    cursor: pointer;
+  }
+  #status.error { color: #ff8a80; }
+
+  #filterBar {
+    padding: 6px 12px;
+    background: #4a4a4a;
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+  .filter .label { color: #ccc; margin-right: 2px; }
+  .chip {
+    padding: 4px 9px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    color: #222;
+    cursor: pointer;
+    font-size: 12px;
+    transition: opacity 0.15s;
+  }
+  .chip.on { border-color: #222; font-weight: bold; }
+  .gchip {
+    padding: 4px 9px;
+    border: 2px solid #888;
+    border-radius: 4px;
+    background: #fff;
+    color: #222;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .gchip.on { background: #ffeb3b; border-color: #222; font-weight: bold; }
+  #showAll { margin-left: auto; background: #fff; font-size: 12px; padding: 4px 10px; border: none; border-radius: 4px; cursor: pointer; }
+
+  #main { flex: 1; display: flex; min-height: 0; }
+  #board {
+    position: relative;
+    flex: 1;
+    background: #f7f7f5;
+    overflow: hidden;
+  }
+
+  #archive {
+    width: 250px;
+    background: #f2f2f2;
+    border-left: 2px solid #3a3a3a;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #archive.hidden { display: none; }
+  #archive h2 {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 15px;
+    background: #e0e0e0;
+    border-bottom: 1px solid #ccc;
+  }
+  #archiveList {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .arch-item {
+    padding: 8px 8px 6px;
+    box-shadow: 1px 2px 4px rgba(0,0,0,0.25);
+    font-size: 13px;
+    color: #222;
+  }
+  .arch-item .meta { font-size: 11px; font-weight: bold; margin-bottom: 4px; opacity: 0.8; }
+  .arch-item .text { white-space: pre-wrap; word-wrap: break-word; margin-bottom: 6px; }
+  .arch-item .actions { display: flex; gap: 6px; }
+  .arch-item .actions button {
+    padding: 3px 8px;
+    border: 1px solid #888;
+    border-radius: 3px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .arch-empty { color: #888; font-size: 13px; padding: 6px; }
+
+  .note {
+    position: absolute;
+    width: 180px;
+    min-height: 130px;
+    padding: 26px 10px 28px;
+    box-shadow: 2px 4px 8px rgba(0,0,0,0.3);
+    font-size: 14px;
+    color: #222;
+    cursor: move;
+    user-select: none;
+    outline: none;
+  }
+  .note .duration {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    background: rgba(255,255,255,0.6);
+    padding: 1px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .note .done {
+    position: absolute;
+    top: 2px;
+    right: 26px;
+    cursor: pointer;
+    font-size: 16px;
+    color: rgba(0,0,0,0.5);
+  }
+  .note .delete {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    cursor: pointer;
+    font-size: 18px;
+    color: rgba(0,0,0,0.5);
+  }
+  .note .group {
+    position: absolute;
+    bottom: 5px;
+    left: 8px;
+    font-size: 11px;
+    background: rgba(255,255,255,0.6);
+    padding: 1px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    max-width: 90px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .note .group.empty { background: none; color: rgba(0,0,0,0.4); }
+  .note .due {
+    position: absolute;
+    bottom: 5px;
+    right: 8px;
+    font-size: 11px;
+    font-weight: bold;
+    background: rgba(255,255,255,0.6);
+    padding: 1px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .note .due.overdue { background: #ff5252; color: #fff; }
+  .note .due.empty { background: none; color: rgba(0,0,0,0.4); font-weight: normal; }
+  .note.fresh {
+    outline: 3px solid #ffb300;
+    box-shadow: 0 0 14px 4px rgba(255, 179, 0, 0.7);
+  }
+  .note .dueInput {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    border: none;
+    padding: 0;
+  }
+  .note .body { white-space: pre-wrap; word-wrap: break-word; }
+  .note .body[contenteditable="true"] { cursor: text; user-select: text; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="loginBox">
+    <h2>Aufgaben-Pinnwand</h2>
+    <p>Melde dich an oder registriere dich, um deine eigene Pinnwand zu öffnen.</p>
+    <div><input id="loginEmail" type="email" placeholder="E-Mail" autocomplete="username"></div>
+    <div><input id="loginPassword" type="password" placeholder="Passwort (mind. 6 Zeichen)" autocomplete="current-password"></div>
+    <div class="loginButtons">
+      <button id="loginBtn">Anmelden</button>
+      <button id="registerBtn">Registrieren</button>
+    </div>
+    <p><a href="#" id="forgotBtn">Passwort vergessen?</a></p>
+    <p id="loginError"></p>
+  </div>
+</div>
+
+<div id="toolbar">
+  <input id="newText" placeholder="Aufgabe eingeben …">
+  <select id="newDuration"></select>
+  <input id="newGroup" list="groupList" placeholder="Gruppe (optional)">
+  <datalist id="groupList"></datalist>
+  <label>Erledigt bis <input id="newDue" type="date"></label>
+  <button id="addNote">+ Post-it</button>
+  <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
+  <span id="userInfo"></span>
+  <button id="logout" style="display:none">Abmelden</button>
+  <span id="status">Verbinde …</span>
+</div>
+
+<div id="filterBar">
+  <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
+  <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
+  <button id="showAll">Alle anzeigen</button>
+</div>
+
+<div id="main">
+  <div id="board"></div>
+  <aside id="archive" class="hidden">
+    <h2>Ablage (erledigt)</h2>
+    <div id="archiveList"></div>
+  </aside>
+</div>
+
+<script>
+  /* ===== 1. Firebase-Zugangsdaten ===== */
+  const firebaseConfig = {
+    apiKey: "AIzaSyBfWzZMOiN81AZmZxYg1mK86TXu8MApwkg",
+    authDomain: "pinnwand-9c227.firebaseapp.com",
+    projectId: "pinnwand-9c227",
+    storageBucket: "pinnwand-9c227.firebasestorage.app",
+    messagingSenderId: "923559156277",
+    appId: "1:923559156277:web:07c58715ef05d2d7bf6f7c"
+  };
+  /* ==================================== */
+
+  const board = document.getElementById('board');
+  const newText = document.getElementById('newText');
+  const newDuration = document.getElementById('newDuration');
+  const newGroup = document.getElementById('newGroup');
+  const newDue = document.getElementById('newDue');
+  const groupList = document.getElementById('groupList');
+  const durationFilter = document.getElementById('durationFilter');
+  const groupFilter = document.getElementById('groupFilter');
+  const archivePanel = document.getElementById('archive');
+  const archiveList = document.getElementById('archiveList');
+  const archiveCount = document.getElementById('archiveCount');
+  const statusEl = document.getElementById('status');
+
+  const CATEGORIES = [
+    { label: '1–15 Min.',   min: 1,  max: 15,  color: '#b9f6ca' },
+    { label: '16–30 Min.',  min: 16, max: 30,  color: '#b3e5fc' },
+    { label: '31–45 Min.',  min: 31, max: 45,  color: '#fff59d' },
+    { label: '46–60 Min.',  min: 46, max: 60,  color: '#ffcc80' },
+    { label: '61–90 Min.',  min: 61, max: 90,  color: '#f8bbd0' },
+    { label: '91–120 Min.', min: 91, max: 120, color: '#d1c4e9' }
+  ];
+
+  const durationSelected = new Set(); // Dauer-Filter: leer = alle
+  const groupSelected = new Set();    // Gruppen-Filter: leer = alle
+  const durationChips = [];
+  const items = new Map(); // id -> Daten aus Firestore
+  const els = new Map();   // id -> DOM-Element (nicht archivierte)
+
+  function catIndex(minutes) {
+    const idx = CATEGORIES.findIndex(c => minutes >= c.min && minutes <= c.max);
+    return idx === -1 ? 0 : idx;
+  }
+
+  function groupKey(d) { return d.group || ''; }
+  function groupLabel(key) { return key === '' ? 'Ohne Gruppe' : key; }
+
+  // Sichtbar, wenn (keine Dauer gewählt ODER Dauer gewählt) UND (keine Gruppe gewählt ODER Gruppe gewählt)
+  function isVisible(d) {
+    if (durationSelected.size > 0 && !durationSelected.has(catIndex(d.minutes))) return false;
+    if (groupSelected.size === 0) return true;
+    return groupSelected.has(groupKey(d));
+  }
+
+  // Verbleibende Tage bis zur Frist (negativ = überfällig)
+  function daysLeft(str) {
+    const [y, m, d] = str.split('-').map(Number);
+    const due = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((due - today) / 86400000);
+  }
+
+  // Sucht die erste freie Stelle auf der Pinnwand (von oben links)
+  const NOTE_W = 180, NOTE_H = 140, GAP = 12;
+  function findFreePosition() {
+    const bw = board.clientWidth;
+    const bh = board.clientHeight;
+    const taken = [...items.values()].filter(d => !d.archived);
+    for (let y = 16; y <= bh - NOTE_H - 16; y += 20) {
+      for (let x = 16; x <= bw - NOTE_W - 16; x += 20) {
+        const free = taken.every(d =>
+          Math.abs(d.x - x) >= NOTE_W + GAP || Math.abs(d.y - y) >= NOTE_H + GAP
+        );
+        if (free) return { x, y };
+      }
+    }
+    // Fallback, falls die Pinnwand voll ist
+    return { x: 40 + Math.random() * 200, y: 40 + Math.random() * 150 };
+  }
+
+  /* ===== Firebase ===== */
+  const configured = !firebaseConfig.apiKey.startsWith('HIER');
+  let notesRef = null;
+
+  if (!configured) {
+    statusEl.textContent = '⚠ Firebase noch nicht eingerichtet';
+    statusEl.classList.add('error');
+  } else {
+    firebase.initializeApp(firebaseConfig);
+    // Die Daten liegen pro Nutzer unter users/{uid}/notes (siehe startListening)
+    firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch(() => {});
+    const loginEl = document.getElementById('login');
+    const userInfo = document.getElementById('userInfo');
+    const logoutBtn = document.getElementById('logout');
+
+    // Auf An- und Abmeldung reagieren
+    firebase.auth().onAuthStateChanged(user => {
+      // Alte anonyme Sitzungen aus früheren Versionen beenden
+      if (user && user.isAnonymous) {
+        firebase.auth().signOut();
+        return;
+      }
+      if (user) {
+        loginEl.style.display = 'none';
+        userInfo.textContent = user.displayName || user.email || 'Angemeldet';
+        logoutBtn.style.display = '';
+        startListening(user.uid);
+      } else {
+        stopListening();
+        userInfo.textContent = '';
+        logoutBtn.style.display = 'none';
+        loginEl.style.display = 'flex';
+      }
+    });
+
+    const emailInput = document.getElementById('loginEmail');
+    const pwInput = document.getElementById('loginPassword');
+    const loginError = document.getElementById('loginError');
+
+    const errorTexts = {
+      'auth/invalid-email': 'Die E-Mail-Adresse ist ungültig.',
+      'auth/missing-password': 'Bitte ein Passwort eingeben.',
+      'auth/weak-password': 'Das Passwort muss mindestens 6 Zeichen lang sein.',
+      'auth/email-already-in-use': 'Diese E-Mail-Adresse ist bereits registriert.',
+      'auth/invalid-credential': 'E-Mail oder Passwort ist falsch.',
+      'auth/wrong-password': 'E-Mail oder Passwort ist falsch.',
+      'auth/user-not-found': 'E-Mail oder Passwort ist falsch.',
+      'auth/too-many-requests': 'Zu viele Versuche. Bitte warte kurz.'
+    };
+
+    function showLoginError(err) {
+      loginError.style.color = '';
+      loginError.textContent = errorTexts[err.code] || ('Fehler: ' + err.message);
+    }
+
+    function credentials() {
+      loginError.textContent = '';
+      return [emailInput.value.trim(), pwInput.value];
+    }
+
+    document.getElementById('loginBtn').addEventListener('click', () => {
+      const [email, pw] = credentials();
+      firebase.auth().signInWithEmailAndPassword(email, pw).catch(showLoginError);
+    });
+
+    document.getElementById('registerBtn').addEventListener('click', () => {
+      const [email, pw] = credentials();
+      firebase.auth().createUserWithEmailAndPassword(email, pw).catch(showLoginError);
+    });
+
+    document.getElementById('forgotBtn').addEventListener('click', e => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email) {
+        loginError.style.color = '';
+        loginError.textContent = 'Bitte gib zuerst deine E-Mail-Adresse ein.';
+        return;
+      }
+      firebase.auth().sendPasswordResetEmail(email)
+        .then(() => {
+          loginError.style.color = '#2e7d32';
+          loginError.textContent = 'Falls ein Konto zu dieser Adresse existiert, wurde eine E-Mail zum Zurücksetzen gesendet. Bitte auch den Spam-Ordner prüfen.';
+        })
+        .catch(showLoginError);
+    });
+
+    pwInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('loginBtn').click();
+    });
+
+    logoutBtn.addEventListener('click', () => firebase.auth().signOut());
+  }
+
+  let unsubscribe = null;
+
+  // Beim Abmelden die Pinnwand leeren und die Verbindung beenden
+  function stopListening() {
+    if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = null;
+    }
+    notesRef = null;
+    items.clear();
+    els.forEach(el => el.remove());
+    els.clear();
+    statusEl.textContent = 'Nicht angemeldet';
+    statusEl.classList.remove('error');
+    updateFilter();
+  }
+
+  // Lädt nur die Aufgaben des angemeldeten Nutzers
+  function startListening(uid) {
+    notesRef = firebase.firestore().collection('users').doc(uid).collection('notes');
+    // includeMetadataChanges: auch die Bestätigung vom Server meldet sich, sonst bleibt der Status auf „Offline“
+    unsubscribe = notesRef.onSnapshot({ includeMetadataChanges: true }, snap => {
+      snap.docChanges().forEach(ch => {
+        const id = ch.doc.id;
+        if (ch.type === 'removed') {
+          items.delete(id);
+          removeEl(id);
+          return;
+        }
+        const d = ch.doc.data();
+        items.set(id, d);
+        if (d.archived) {
+          removeEl(id);
+        } else {
+          ensureEl(id);
+          applyNote(id);
+        }
+      });
+      statusEl.textContent = snap.metadata.fromCache ? 'Offline – Änderungen werden später gesendet' : 'Synchronisiert';
+      statusEl.classList.remove('error');
+      updateFilter();
+    }, err => {
+      statusEl.textContent = 'Fehler: ' + err.message;
+      statusEl.classList.add('error');
+    });
+  }
+
+  /* ===== Filter ===== */
+  CATEGORIES.forEach((cat, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = cat.label;
+    newDuration.appendChild(opt);
+
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.textContent = cat.label;
+    chip.style.background = cat.color;
+    chip.title = 'Klicken zum Ein- oder Ausblenden';
+    chip.addEventListener('click', () => {
+      if (durationSelected.has(i)) durationSelected.delete(i);
+      else durationSelected.add(i);
+      updateFilter();
+    });
+    durationFilter.appendChild(chip);
+    durationChips[i] = chip;
+  });
+
+  document.getElementById('showAll').addEventListener('click', () => {
+    durationSelected.clear();
+    groupSelected.clear();
+    updateFilter();
+  });
+
+  document.getElementById('toggleArchive').addEventListener('click', () => {
+    archivePanel.classList.toggle('hidden');
+  });
+
+  // Gruppen-Chips aus den vorhandenen Gruppen aufbauen
+  function renderGroupFilter() {
+    const keys = [...new Set([...items.values()].map(groupKey))];
+    // Nicht mehr vorhandene Gruppen aus der Auswahl entfernen
+    groupSelected.forEach(k => { if (!keys.includes(k)) groupSelected.delete(k); });
+
+    groupFilter.querySelectorAll('.gchip').forEach(c => c.remove());
+    keys.sort((a, b) => a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de'))
+      .forEach(key => {
+        const chip = document.createElement('button');
+        chip.className = 'gchip' + (groupSelected.has(key) ? ' on' : '');
+        chip.textContent = groupLabel(key);
+        chip.addEventListener('click', () => {
+          if (groupSelected.has(key)) groupSelected.delete(key);
+          else groupSelected.add(key);
+          updateFilter();
+        });
+        groupFilter.appendChild(chip);
+      });
+
+    // Vorschläge für das Gruppenfeld
+    groupList.innerHTML = '';
+    keys.filter(k => k !== '').forEach(k => {
+      const o = document.createElement('option');
+      o.value = k;
+      groupList.appendChild(o);
+    });
+  }
+
+  function updateFilter() {
+    durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
+    renderGroupFilter();
+    els.forEach((_, id) => applyNote(id));
+    renderArchive();
+  }
+
+  /* ===== Post-its ===== */
+  let zCounter = 1;
+
+  function ensureEl(id) {
+    if (els.has(id)) return;
+
+    const note = document.createElement('div');
+    note.className = 'note';
+    note.style.transform = `rotate(${(Math.random() - 0.5) * 4}deg)`;
+    note.style.zIndex = zCounter++;
+
+    const dur = document.createElement('div');
+    dur.className = 'duration';
+    dur.title = 'Klicken zum Ändern der Dauer';
+
+    const body = document.createElement('div');
+    body.className = 'body';
+
+    const done = document.createElement('span');
+    done.className = 'done';
+    done.textContent = '✓';
+    done.title = 'Erledigt – in die Ablage verschieben';
+
+    const del = document.createElement('span');
+    del.className = 'delete';
+    del.textContent = '×';
+    del.title = 'Löschen';
+
+    const grp = document.createElement('div');
+    grp.className = 'group';
+    grp.title = 'Klicken zum Ändern der Gruppe';
+
+    const due = document.createElement('div');
+    due.className = 'due';
+    due.title = 'Klicken zum Ändern der Frist';
+
+    const dueInput = document.createElement('input');
+    dueInput.type = 'date';
+    dueInput.className = 'dueInput';
+
+    note.append(dur, body, done, del, grp, due, dueInput);
+
+    [dur, done, del, grp, due, dueInput].forEach(el => {
+      el.addEventListener('mousedown', e => e.stopPropagation());
+      el.addEventListener('touchstart', e => e.stopPropagation());
+    });
+
+    dur.addEventListener('click', () => {
+      const d = items.get(id);
+      const next = CATEGORIES[(catIndex(d.minutes) + 1) % CATEGORIES.length];
+      notesRef.doc(id).update({ minutes: next.min });
+    });
+
+    done.addEventListener('click', () => {
+      notesRef.doc(id).update({ archived: true });
+    });
+
+    del.addEventListener('click', () => {
+      notesRef.doc(id).delete();
+    });
+
+    grp.addEventListener('click', () => {
+      const d = items.get(id);
+      const v = prompt('Gruppe (leer lassen zum Entfernen):', d.group || '');
+      if (v !== null) notesRef.doc(id).update({ group: v.trim() });
+    });
+
+    due.addEventListener('click', () => {
+      if (dueInput.showPicker) dueInput.showPicker();
+      else dueInput.click();
+    });
+    dueInput.addEventListener('change', () => {
+      notesRef.doc(id).update({ due: dueInput.value || null });
+    });
+
+    body.addEventListener('dblclick', () => {
+      body.contentEditable = true;
+      body.focus();
+    });
+    body.addEventListener('blur', () => {
+      body.contentEditable = false;
+      const txt = body.textContent.trim() || 'Neue Aufgabe';
+      const d = items.get(id);
+      if (d && txt !== d.text) notesRef.doc(id).update({ text: txt });
+    });
+
+    makeDraggable(note, body, id);
+    board.appendChild(note);
+    els.set(id, note);
+  }
+
+  function removeEl(id) {
+    const el = els.get(id);
+    if (el) {
+      el.remove();
+      els.delete(id);
+    }
+  }
+
+  // Zeigt die Daten einer Notiz an (Farbe, Dauer, Gruppe, Frist, Text, Position, Filter)
+  function applyNote(id) {
+    const note = els.get(id);
+    const d = items.get(id);
+    if (!note || !d) return;
+
+    const idx = catIndex(d.minutes);
+    note.style.background = CATEGORIES[idx].color;
+    note.querySelector('.duration').textContent = CATEGORIES[idx].label;
+    note.style.display = isVisible(d) ? '' : 'none';
+    note.classList.toggle('fresh', !!d.fresh);
+
+    // Gruppe
+    const grp = note.querySelector('.group');
+    if (d.group) {
+      grp.textContent = d.group;
+      grp.classList.remove('empty');
+    } else {
+      grp.textContent = '+ Gruppe';
+      grp.classList.add('empty');
+    }
+
+    // Frist: nur die verbleibenden Tage werden angezeigt
+    const dueEl = note.querySelector('.due');
+    const dueInput = note.querySelector('.dueInput');
+    if (d.due) {
+      const n = daysLeft(d.due);
+      dueEl.textContent = n > 1 ? `noch ${n} Tage`
+        : n === 1 ? 'noch 1 Tag'
+        : n === 0 ? 'heute fällig'
+        : `überfällig (${-n} T.)`;
+      dueEl.classList.toggle('overdue', n < 0);
+      dueEl.classList.remove('empty');
+      if (document.activeElement !== dueInput) dueInput.value = d.due;
+    } else {
+      dueEl.textContent = '+ Frist';
+      dueEl.classList.remove('overdue');
+      dueEl.classList.add('empty');
+      if (document.activeElement !== dueInput) dueInput.value = '';
+    }
+
+    // Position und Text nicht überschreiben, während gezogen oder bearbeitet wird
+    if (!note.dataset.dragging) {
+      note.style.left = d.x + 'px';
+      note.style.top = d.y + 'px';
+    }
+    const body = note.querySelector('.body');
+    if (!body.isContentEditable && body.textContent !== d.text) {
+      body.textContent = d.text;
+    }
+  }
+
+  function makeDraggable(note, body, id) {
+    let offsetX, offsetY, moved = false, dragging = false;
+
+    function start(e) {
+      if (body.isContentEditable) return;
+      // Erste Berührung entfernt die Markierung „neu“
+      if (items.get(id)?.fresh) notesRef.doc(id).update({ fresh: false });
+      dragging = true;
+      moved = false;
+      note.dataset.dragging = '1';
+      const p = e.touches ? e.touches[0] : e;
+      offsetX = p.clientX - note.offsetLeft;
+      offsetY = p.clientY - note.offsetTop;
+      note.style.zIndex = zCounter++;
+      e.preventDefault();
+    }
+
+    function move(e) {
+      if (!dragging) return;
+      moved = true;
+      const p = e.touches ? e.touches[0] : e;
+      const r = board.getBoundingClientRect();
+      let x = p.clientX - r.left - offsetX;
+      let y = p.clientY - r.top - offsetY;
+      x = Math.max(0, Math.min(x, board.clientWidth - note.offsetWidth));
+      y = Math.max(0, Math.min(y, board.clientHeight - note.offsetHeight));
+      note.style.left = x + 'px';
+      note.style.top = y + 'px';
+    }
+
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+      delete note.dataset.dragging;
+      if (moved) {
+        notesRef.doc(id).update({
+          x: parseFloat(note.style.left),
+          y: parseFloat(note.style.top)
+        });
+      }
+    }
+
+    note.addEventListener('mousedown', start);
+    note.addEventListener('touchstart', start, { passive: false });
+    document.addEventListener('mousemove', move);
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('mouseup', end);
+    document.addEventListener('touchend', end);
+  }
+
+  // Verbleibende Tage alle 30 Minuten aktualisieren
+  setInterval(() => els.forEach((_, id) => applyNote(id)), 30 * 60 * 1000);
+
+  /* ===== Ablage ===== */
+  function renderArchive() {
+    const archived = [...items].filter(([, d]) => d.archived);
+    archiveCount.textContent = archived.length;
+    archiveList.innerHTML = '';
+
+    const visible = archived
+      .filter(([, d]) => isVisible(d))
+      .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+
+    if (visible.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'arch-empty';
+      empty.textContent = archived.length === 0 ? 'Noch nichts erledigt.' : 'Keine Einträge im aktuellen Filter.';
+      archiveList.appendChild(empty);
+      return;
+    }
+
+    visible.forEach(([id, d]) => {
+      const idx = catIndex(d.minutes);
+
+      const card = document.createElement('div');
+      card.className = 'arch-item';
+      card.style.background = CATEGORIES[idx].color;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = CATEGORIES[idx].label + (d.group ? ' · ' + d.group : '');
+
+      const text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = d.text;
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const reactivate = document.createElement('button');
+      reactivate.textContent = '↺ Wieder aktivieren';
+      reactivate.addEventListener('click', () => {
+        const pos = findFreePosition();
+        notesRef.doc(id).update({
+          archived: false,
+          fresh: true,
+          x: pos.x,
+          y: pos.y
+        });
+      });
+
+      const remove = document.createElement('button');
+      remove.textContent = 'Löschen';
+      remove.addEventListener('click', () => notesRef.doc(id).delete());
+
+      actions.append(reactivate, remove);
+      card.append(meta, text, actions);
+      archiveList.appendChild(card);
+    });
+  }
+
+  /* ===== Neue Aufgabe ===== */
+  document.getElementById('addNote').addEventListener('click', () => {
+    if (!notesRef) return;
+    const text = newText.value.trim() || 'Neue Aufgabe';
+    const cat = CATEGORIES[Number(newDuration.value)];
+    const pos = findFreePosition();
+    notesRef.add({
+      text,
+      minutes: cat.min,
+      group: newGroup.value.trim(),
+      due: newDue.value || null,
+      x: pos.x,
+      y: pos.y,
+      archived: false,
+      fresh: true,
+      createdAt: Date.now()
+    });
+    newText.value = '';
+    newDue.value = '';
+  });
+  newText.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('addNote').click();
+  });
+
+  updateFilter();
+</script>
+</body>
+</html>
