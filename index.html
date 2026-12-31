@@ -276,6 +276,22 @@
     border: none;
     padding: 0;
   }
+  .note .today {
+    position: absolute;
+    top: 5px;
+    right: 46px;
+    width: 19px;
+    height: 19px;
+    border: 1px solid rgba(0,0,0,0.4);
+    border-radius: 50%;
+    background: rgba(255,255,255,0.5);
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 17px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .note .today.on { background: #222; color: #fff; border-color: #222; }
   .note .body { white-space: pre-wrap; word-wrap: break-word; }
   .note .body[contenteditable="true"] { cursor: text; user-select: text; }
   /* Listenansicht auf schmalen Bildschirmen: so viele Spalten wie passen (mind. 2 auf dem Smartphone) */
@@ -350,6 +366,7 @@
 <div id="filterBar">
   <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
   <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
+  <div class="filter"><button class="gchip" id="todayBtn">H · Heute</button></div>
   <button id="showAll">Alle anzeigen</button>
 </div>
 </div>
@@ -456,6 +473,7 @@
 
   const durationSelected = new Set(); // Dauer-Filter: leer = alle
   const groupSelected = new Set();    // Gruppen-Filter: leer = alle
+  let todayOnly = false;              // Filter „H · Heute“
   const durationChips = [];
   const items = new Map(); // id -> Daten aus Firestore
   const els = new Map();   // id -> DOM-Element (nicht archivierte)
@@ -471,6 +489,7 @@
   // Sichtbar, wenn (keine Dauer gewählt ODER Dauer gewählt) UND (keine Gruppe gewählt ODER Gruppe gewählt)
   function isVisible(d) {
     if (durationSelected.size > 0 && !durationSelected.has(catIndex(d.minutes))) return false;
+    if (todayOnly && !d.today) return false;
     if (groupSelected.size === 0) return true;
     return groupSelected.has(groupKey(d));
   }
@@ -684,6 +703,12 @@
   document.getElementById('showAll').addEventListener('click', () => {
     durationSelected.clear();
     groupSelected.clear();
+    todayOnly = false;
+    updateFilter();
+  });
+
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    todayOnly = !todayOnly;
     updateFilter();
   });
 
@@ -722,6 +747,7 @@
 
   function updateFilter() {
     applyLayoutMode();
+    document.getElementById('todayBtn').classList.toggle('on', todayOnly);
     durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
     renderGroupFilter();
     resizeCanvas();
@@ -853,9 +879,14 @@
     dueInput.type = 'date';
     dueInput.className = 'dueInput';
 
-    note.append(dur, body, done, del, grp, due, dueInput);
+    const todayEl = document.createElement('span');
+    todayEl.className = 'today';
+    todayEl.textContent = 'H';
+    todayEl.title = 'Heute eingeplant';
 
-    [dur, done, del, grp, due, dueInput].forEach(el => {
+    note.append(dur, body, done, del, todayEl, grp, due, dueInput);
+
+    [dur, done, del, todayEl, grp, due, dueInput].forEach(el => {
       el.addEventListener('pointerdown', e => e.stopPropagation());
     });
 
@@ -871,6 +902,10 @@
 
     del.addEventListener('click', () => {
       notesRef.doc(id).delete();
+    });
+
+    todayEl.addEventListener('click', () => {
+      notesRef.doc(id).update({ today: !items.get(id)?.today });
     });
 
     grp.addEventListener('click', e => {
@@ -935,6 +970,7 @@
     note.querySelector('.duration').textContent = CATEGORIES[idx].label;
     note.style.display = isVisible(d) ? '' : 'none';
     note.classList.toggle('fresh', !!d.fresh);
+    note.querySelector('.today').classList.toggle('on', !!d.today);
 
     // Gruppe
     const grp = note.querySelector('.group');
