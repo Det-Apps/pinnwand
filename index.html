@@ -350,7 +350,6 @@
   <div id="toolbar">
     <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
     <button id="toggleChronik">Erledigt</button>
-    <button id="toggleMode">Ansicht: Raster</button>
   </div>
   <div id="filterBar">
     <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
@@ -595,24 +594,11 @@
 
   /* ===== 3. Menü, Filter ===== */
   // Ansicht: Raster (Standard) oder Frei. Die Wahl merkt sich jedes Gerät.
-  let mode = 'grid';
-  try { mode = localStorage.getItem('pinnwandMode') === 'free' ? 'free' : 'grid'; } catch (e) {}
+  // Immer die freie Rasteransicht: Post-its liegen auf festen Plätzen über das ganze Board
+  let mode = 'free';
   canvas.classList.toggle('free', mode === 'free');
   // Raster der freien Ansicht: feste Plätze über die ganze Fläche, Lücken sind erlaubt
   const CELL_W = 184, CELL_H = 160, PAD = 14;
-  const toggleModeBtn = document.getElementById('toggleMode');
-  function renderModeButton() {
-    toggleModeBtn.textContent = mode === 'free' ? 'Ansicht: Frei' : 'Ansicht: Raster';
-  }
-  toggleModeBtn.addEventListener('click', () => {
-    mode = mode === 'free' ? 'grid' : 'free';
-    try { localStorage.setItem('pinnwandMode', mode); } catch (e) {}
-    canvas.classList.toggle('free', mode === 'free');
-    renderModeButton();
-    if (mode === 'free') ensureSlots();
-    updateFilter();
-  });
-  renderModeButton();
 
   function setMenu(open) {
     menuEl.classList.toggle('hidden', !open);
@@ -693,6 +679,7 @@
     document.getElementById('todayBtn').classList.toggle('on', todayOnly);
     durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
     renderGroupFilter();
+    if (!draggingNow) ensureSlots();
     els.forEach((_, id) => applyNote(id));
     if (!draggingNow) sortDom();
     growCanvas();
