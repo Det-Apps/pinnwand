@@ -266,6 +266,10 @@
     }
   }
 
+  /* Freie Ansicht: Post-its liegen an frei wählbaren Positionen */
+  #canvas.free { display: block; position: relative; padding: 0; min-height: 100%; }
+  #canvas.free .note { position: absolute; width: 170px; }
+
   /* Kontextmenüs */
   .gmenu {
     position: fixed;
@@ -346,6 +350,7 @@
   <div id="toolbar">
     <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
     <button id="toggleChronik">Erledigt</button>
+    <button id="toggleMode">Ansicht: Raster</button>
   </div>
   <div id="filterBar">
     <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
@@ -421,9 +426,14 @@
   function groupKey(d) { return d.group || ''; }
   function groupLabel(key) { return key === '' ? 'Ohne Gruppe' : key; }
 
+  // H ist aktiv, wenn markiert oder wenn die Frist heute ist
+  function isTodayNote(d) {
+    return !!d.today || (!!d.due && daysLeft(d.due) === 0);
+  }
+
   function isVisible(d) {
     if (durationSelected.size > 0 && !durationSelected.has(catIndex(d.minutes))) return false;
-    if (todayOnly && !d.today) return false;
+    if (todayOnly && !isTodayNote(d)) return false;
     if (groupSelected.size === 0) return true;
     return groupSelected.has(groupKey(d));
   }
@@ -584,6 +594,26 @@
   }
 
   /* ===== 3. Menü, Filter ===== */
+  // Ansicht: Raster (Standard) oder Frei. Die Wahl merkt sich jedes Gerät.
+  let mode = 'grid';
+  try { mode = localStorage.getItem('pinnwandMode') === 'free' ? 'free' : 'grid'; } catch (e) {}
+  canvas.classList.toggle('free', mode === 'free');
+  // Raster der freien Ansicht: feste Plätze über die ganze Fläche, Lücken sind erlaubt
+  const CELL_W = 184, CELL_H = 160, PAD = 14;
+  const toggleModeBtn = document.getElementById('toggleMode');
+  function renderModeButton() {
+    toggleModeBtn.textContent = mode === 'free' ? 'Ansicht: Frei' : 'Ansicht: Raster';
+  }
+  toggleModeBtn.addEventListener('click', () => {
+    mode = mode === 'free' ? 'grid' : 'free';
+    try { localStorage.setItem('pinnwandMode', mode); } catch (e) {}
+    canvas.classList.toggle('free', mode === 'free');
+    renderModeButton();
+    if (mode === 'free') ensureSlots();
+    updateFilter();
+  });
+  renderModeButton();
+
   function setMenu(open) {
     menuEl.classList.toggle('hidden', !open);
     menuToggle.textContent = open ? 'Menü ▲' : 'Menü ▼';
@@ -665,6 +695,7 @@
     renderGroupFilter();
     els.forEach((_, id) => applyNote(id));
     if (!draggingNow) sortDom();
+    growCanvas();
     renderArchive();
     renderChronik();
   }
@@ -880,7 +911,7 @@
     note.style.background = CATEGORIES[idx].color;
     note.querySelector('.duration').textContent = CATEGORIES[idx].label;
     note.style.display = isVisible(d) ? '' : 'none';
-    note.querySelector('.today').classList.toggle('on', !!d.today);
+    note.querySelector('.today').classList.toggle('on', isTodayNote(d));
 
     const grp = note.querySelector('.group');
     if (d.group) {
@@ -909,6 +940,18 @@
       if (document.activeElement !== dueInput) dueInput.value = '';
     }
 
+    // Position: frei (gespeichertes x/y) oder Raster (Reihenfolge)
+    if (!note.classList.contains('lifting')) {
+      if (mode === 'free') {
+        const p = freePos(d, id);
+        note.style.left = p.x + 'px';
+        note.style.top = p.y + 'px';
+      } else {
+        note.style.left = '';
+        note.style.top = '';
+      }
+    }
+
     const body = note.querySelector('.body');
     if (!body.isContentEditable && body.textContent !== (d.text || '')) {
       body.textContent = d.text || '';
@@ -932,6 +975,24 @@
   function lift(x, y) {
     if (!drag || drag.lifted) return;
     clearTimeout(drag.timer);
+
+    // Freie Ansicht: das Post-it bleibt an seinem Platz und wird direkt verschoben
+    if (mode === 'free') {
+      const r = drag.note.getBoundingClientRect();
+      drag.offX = x - r.left;
+      drag.offY = y - r.top;
+      drag.free = true;
+      drag.cols = gridCols();
+      drag.start = currentSlots();
+      drag.slots = drag.start;
+      drag.target = null;
+      drag.lifted = true;
+      draggingNow = true;
+      drag.note.classList.add('lifting');
+      drag.note.style.zIndex = '1000';
+      if (navigator.vibrate) navigator.vibrate(15);
+      return;
+    }
     const note = drag.note;
     const r = layoutRect(note);
     drag.offX = x - r.left;
@@ -968,9 +1029,39 @@
   function finishDrag(e) {
     if (!drag || (e && e.pointerId !== drag.pointerId)) return;
     clearTimeout(drag.timer);
-    const { note, ph, lifted, id } = drag;
+    const { note, ph, lifted, id, free, slots, cols } = drag;
     drag = null;
     if (!lifted) return;
+
+    if (free) {
+      note.classList.remove('lifting');
+      note.style.zIndex = '';
+      draggingNow = false;
+      if (!els.has(id)) return;
+      // Das Post-it rastet auf seinem Platz ein
+      if (slots && slots.has(id)) {
+        const p = slotPos(slots.get(id), cols);
+        note.style.left = p.x + 'px';
+        note.style.top = p.y + 'px';
+      }
+      if (slots && notesRef) {
+        const batch = firebase.firestore().batch();
+        let changed = 0;
+        slots.forEach((s, nid) => {
+          if (els.has(nid) && items.get(nid)?.slot !== s) {
+            batch.update(notesRef.doc(nid), { slot: s });
+            changed++;
+          }
+        });
+        if (changed) {
+          batch.commit().catch(err => {
+            statusEl.textContent = 'Position nicht gespeichert: ' + err.message;
+            statusEl.classList.add('error');
+          });
+        }
+      }
+      return;
+    }
 
     note.classList.remove('lifting');
     ['position', 'left', 'top', 'width', 'height', 'margin', 'zIndex', 'pointerEvents', 'transition', 'transform']
@@ -1023,6 +1114,104 @@
     };
   }
 
+  // Freie Ansicht: Plätze des Rasters (Spalten richten sich nach der Breite des Boards)
+  function gridCols() { return Math.max(1, Math.floor((board.clientWidth - PAD) / CELL_W)); }
+  function slotPos(s, cols) {
+    return { x: PAD + (s % cols) * CELL_W, y: PAD + Math.floor(s / cols) * CELL_H };
+  }
+  // Alle nicht abgelegten Post-its (auch die gerade ausgeblendeten behalten ihren Platz)
+  function activeIds() {
+    return [...items.keys()].filter(id => els.has(id) && !items.get(id).archived);
+  }
+  function slotOf(id) {
+    const s = items.get(id)?.slot;
+    return typeof s === 'number' ? s : null;
+  }
+  // Plätze aller Post-its; fehlende Plätze kommen der Reihe nach ans Ende
+  function currentSlots() {
+    const m = new Map();
+    activeIds().sort(cmpNotes).forEach((id, i) => m.set(id, slotOf(id) ?? i));
+    return m;
+  }
+  function nextSlot() {
+    let max = -1;
+    activeIds().forEach(id => { const s = slotOf(id); if (s !== null && s > max) max = s; });
+    return max + 1;
+  }
+  // Fehlende oder doppelt belegte Plätze einmalig neu vergeben
+  function ensureSlots() {
+    if (!notesRef) return;
+    const ids = activeIds().sort(cmpNotes);
+    const used = new Set();
+    let next = nextSlot();
+    const batch = firebase.firestore().batch();
+    let changed = 0;
+    ids.forEach(id => {
+      const s = slotOf(id);
+      if (s === null || used.has(s)) {
+        const ns = next++;
+        used.add(ns);
+        batch.update(notesRef.doc(id), { slot: ns });
+        changed++;
+      } else {
+        used.add(s);
+      }
+    });
+    if (changed) {
+      batch.commit().catch(err => {
+        statusEl.textContent = 'Plätze nicht gespeichert: ' + err.message;
+        statusEl.classList.add('error');
+      });
+    }
+  }
+  function freePos(d, id) {
+    const s = slotOf(id) ?? currentSlots().get(id) ?? 0;
+    return slotPos(s, gridCols());
+  }
+  // Verteilt die Post-its neu, wenn das gezogene Post-it auf Platz target kommt.
+  // Ist der Platz frei, bleibt alles. Ist er besetzt, rücken die Post-its dahinter nur so weit nach, wie nötig.
+  function computeSlots(start, dragId, target) {
+    const res = new Map(start);
+    res.set(dragId, target);
+    const others = [...start].filter(([id]) => id !== dragId).sort((a, b) => a[1] - b[1]);
+    if (!others.some(([, s]) => s === target)) return res;
+    let last = target;
+    others.forEach(([id, s]) => {
+      if (s < target) return;
+      const ns = Math.max(s, last + 1);
+      res.set(id, ns);
+      last = ns;
+    });
+    return res;
+  }
+  // Setzt die Position aller Post-its außer dem gerade gehaltenen
+  function applySlots(map, cols) {
+    map.forEach((s, id) => {
+      if (drag && drag.id === id) return;
+      const el = els.get(id);
+      if (!el) return;
+      const p = slotPos(s, cols);
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+    });
+  }
+
+  // Die Fläche wächst mit den Post-its (nur in der freien Ansicht)
+  function growCanvas() {
+    if (mode !== 'free') {
+      canvas.style.width = '';
+      canvas.style.height = '';
+      return;
+    }
+    let w = board.clientWidth, h = board.clientHeight;
+    canvas.querySelectorAll(':scope > .note').forEach(n => {
+      w = Math.max(w, n.offsetLeft + n.offsetWidth + 40);
+      h = Math.max(h, n.offsetTop + n.offsetHeight + 40);
+    });
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+  }
+
   // Anteil der Fläche von Feld b, der von Rechteck a überdeckt wird
   function overlapRatio(a, b) {
     const w = Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left));
@@ -1033,6 +1222,25 @@
   const COVER_RATIO = 0.66; // ab ca. zwei Dritteln Überdeckung rücken die anderen Post-its auf
 
   function moveDrag(x, y) {
+    if (drag.free) {
+      const c = canvas.getBoundingClientRect();
+      const fl = Math.max(0, x - drag.offX - c.left);
+      const ft = Math.max(0, y - drag.offY - c.top);
+      drag.note.style.left = fl + 'px';
+      drag.note.style.top = ft + 'px';
+      // Zielplatz: nächstliegender Platz zur oberen linken Ecke des Post-its
+      const col = Math.min(drag.cols - 1, Math.max(0, Math.round((fl - PAD) / CELL_W)));
+      const row = Math.max(0, Math.round((ft - PAD) / CELL_H));
+      const target = row * drag.cols + col;
+      if (target !== drag.target) {
+        drag.target = target;
+        drag.slots = computeSlots(drag.start, drag.id, target);
+        const next = drag.slots;
+        animateReflow(() => applySlots(next, drag.cols));
+      }
+      growCanvas();
+      return;
+    }
     const fl = x - drag.offX;
     const ft = y - drag.offY;
     drag.note.style.left = fl + 'px';
@@ -1128,6 +1336,7 @@
       group: '',
       due: null,
       today: false,
+      slot: nextSlot(),
       order: nextOrder(),
       archived: false,
       createdAt: Date.now()
