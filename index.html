@@ -267,8 +267,12 @@
   }
 
   /* Freie Ansicht: Post-its liegen an frei wählbaren Positionen */
-  #canvas.free { display: block; position: relative; padding: 0; min-height: 100%; }
+  #canvas.free { display: block; position: relative; z-index: 1; padding: 0; min-height: 100%; }
   #canvas.free .note { position: absolute; width: 170px; }
+  /* Sichtbare Plätze beim Verschieben */
+  .slotLayer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+  .slotHint { position: absolute; width: 170px; border: 2px dashed #b0bec5; border-radius: 8px; box-sizing: border-box; transition: border-color 0.15s, background 0.15s; }
+  .slotHint.on { border-color: #1565c0; background: rgba(227, 242, 253, 0.7); }
 
   /* Kontextmenüs */
   .gmenu {
@@ -973,6 +977,8 @@
       drag.start = currentSlots();
       drag.slots = drag.start;
       drag.target = null;
+      drag.h = drag.note.offsetHeight;
+      drag.hints = showSlotHints(drag.cols, drag.h, Math.max(...drag.start.values(), -1));
       drag.lifted = true;
       draggingNow = true;
       drag.note.classList.add('lifting');
@@ -1016,8 +1022,10 @@
   function finishDrag(e) {
     if (!drag || (e && e.pointerId !== drag.pointerId)) return;
     clearTimeout(drag.timer);
-    const { note, ph, lifted, id, free, slots, cols } = drag;
+    const { note, ph, lifted, id, free, slots, cols, hints } = drag;
     drag = null;
+    scrollDir = 0;
+    if (hints) hints.remove();
     if (!lifted) return;
 
     if (free) {
@@ -1171,6 +1179,26 @@
     });
     return res;
   }
+  // Zeigt alle Plätze als gestrichelte Felder, solange ein Post-it verschoben wird
+  function showSlotHints(cols, h, maxSlot) {
+    const layer = document.createElement('div');
+    layer.className = 'slotLayer';
+    layer.style.left = canvas.offsetLeft + 'px';
+    layer.style.top = canvas.offsetTop + 'px';
+    const rows = Math.ceil((Math.max(maxSlot, 0) + 1 + cols * 2) / cols);
+    for (let s = 0; s < rows * cols; s++) {
+      const p = slotPos(s, cols);
+      const el = document.createElement('div');
+      el.className = 'slotHint';
+      el.dataset.slot = s;
+      el.style.left = p.x + 'px';
+      el.style.top = p.y + 'px';
+      el.style.height = h + 'px';
+      layer.appendChild(el);
+    }
+    board.appendChild(layer);
+    return layer;
+  }
   // Setzt die Position aller Post-its außer dem gerade gehaltenen
   function applySlots(map, cols) {
     map.forEach((s, id) => {
@@ -1224,6 +1252,11 @@
         drag.slots = computeSlots(drag.start, drag.id, target);
         const next = drag.slots;
         animateReflow(() => applySlots(next, drag.cols));
+        if (drag.hints) {
+          drag.hints.querySelectorAll('.slotHint.on').forEach(h => h.classList.remove('on'));
+          const t = drag.hints.querySelector(`[data-slot="${target}"]`);
+          if (t) t.classList.add('on');
+        }
       }
       growCanvas();
       return;
@@ -1285,10 +1318,22 @@
     });
   }
 
+  // Scrollen am Rand: nur in einer schmalen Zone und gleichmäßig, nicht pro Fingerbewegung
+  let scrollDir = 0, scrollFrame = null;
   function autoScroll(y) {
     const br = board.getBoundingClientRect();
-    if (y < br.top + 60) board.scrollTop -= 12;
-    else if (y > br.bottom - 60) board.scrollTop += 12;
+    if (y < br.top + 40) scrollDir = -1;
+    else if (y > br.bottom - 40) scrollDir = 1;
+    else scrollDir = 0;
+    if (scrollDir && !scrollFrame) scrollFrame = requestAnimationFrame(scrollStep);
+  }
+  function scrollStep() {
+    scrollFrame = null;
+    if (!drag || !drag.lifted || !scrollDir) return;
+    board.scrollTop += scrollDir * 3;
+    // Das Post-it bleibt unter dem Finger, auch wenn der Bereich mitscrollt
+    moveDrag(drag.cx, drag.cy);
+    scrollFrame = requestAnimationFrame(scrollStep);
   }
 
   // Speichert die Reihenfolge aus der Anordnung im Raster
