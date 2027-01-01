@@ -1051,10 +1051,10 @@
       if (ratio > bestRatio) { bestRatio = ratio; best = { el, r }; }
     }
     if (best && bestRatio >= COVER_RATIO) {
-      const { el, r } = best;
-      const sameRow = Math.abs(fcy - (r.top + r.height / 2)) < r.height / 2;
-      const after = sameRow ? fcx > r.left + r.width / 2 : fcy > r.top + r.height / 2;
-      const ref = after ? el.nextSibling : el;
+      // Richtung relativ zum Platzhalter: liegt das Ziel hinter ihm, wandert er dahinter, sonst davor
+      const { el } = best;
+      const kids = [...canvas.children];
+      const ref = kids.indexOf(el) > kids.indexOf(drag.ph) ? el.nextSibling : el;
       if (ref !== drag.ph) animateReflow(() => canvas.insertBefore(drag.ph, ref));
       return;
     }
