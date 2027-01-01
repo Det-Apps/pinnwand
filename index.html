@@ -273,6 +273,11 @@
   .slotLayer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
   .slotHint { position: absolute; width: 170px; border: 2px dashed #b0bec5; border-radius: 8px; box-sizing: border-box; transition: border-color 0.15s, background 0.15s; }
   .slotHint.on { border-color: #1565c0; background: rgba(227, 242, 253, 0.7); }
+  #boardBar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; }
+  #boardBar select { padding: 4px 6px; border-radius: 6px; border: 1px solid #bbb; max-width: 200px; }
+  #zoomBox { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #ccc; border-radius: 20px; padding: 4px 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+  #zoomBox button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #bbb; background: #fafafa; font-size: 18px; line-height: 1; cursor: pointer; }
+  #zoomLabel { min-width: 48px; text-align: center; font-size: 13px; color: #555; }
 
   /* Kontextmenüs */
   .gmenu {
@@ -351,6 +356,12 @@
 </div>
 
 <div id="menu">
+  <div id="boardBar">
+    <select id="boardSelect"></select>
+    <button id="boardNew">+ Board</button>
+    <button id="boardRename">Umbenennen</button>
+    <button id="boardDelete">Löschen</button>
+  </div>
   <div id="toolbar">
     <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
     <button id="toggleChronik">Erledigt</button>
@@ -365,6 +376,11 @@
 
 <div id="main">
   <div id="board"><div id="canvas"></div></div>
+  <div id="zoomBox">
+    <button id="zoomOut" title="Verkleinern">−</button>
+    <span id="zoomLabel">100 %</span>
+    <button id="zoomIn" title="Vergrößern">+</button>
+  </div>
   <aside id="archive" class="hidden">
     <h2>Ablage (erledigt)</h2>
     <div id="archiveList"></div>
@@ -552,9 +568,48 @@
     logoutBtn.addEventListener('click', () => firebase.auth().signOut());
   }
 
-  // Lädt nur die Aufgaben des angemeldeten Nutzers
+  // Lädt die Boards des angemeldeten Nutzers und öffnet das zuletzt gewählte
   function startListening(uid) {
-    notesRef = firebase.firestore().collection('users').doc(uid).collection('notes');
+    userUid = uid;
+    boardsRef = firebase.firestore().collection('users').doc(uid).collection('boards');
+    unsubBoards = boardsRef.onSnapshot(snap => {
+      let mainName = 'Meine Pinnwand';
+      const others = [];
+      snap.forEach(doc => {
+        const data = doc.data();
+        if (doc.id === 'main') mainName = data.name || mainName;
+        else others.push({ id: doc.id, name: data.name || 'Ohne Namen', createdAt: data.createdAt || 0 });
+      });
+      others.sort((a, b) => a.createdAt - b.createdAt);
+      boardList = [{ id: 'main', name: mainName }, ...others];
+      if (!boardsLoaded) {
+        boardsLoaded = true;
+        if (!boardList.some(b => b.id === currentBoard)) currentBoard = 'main';
+        openBoard(currentBoard);
+      } else if (!boardList.some(b => b.id === currentBoard)) {
+        openBoard('main'); // Board wurde auf einem anderen Gerät gelöscht
+      }
+      renderBoardSelect();
+    }, err => {
+      statusEl.textContent = 'Fehler: ' + err.message;
+      statusEl.classList.add('error');
+    });
+  }
+
+  // Öffnet ein Board und lädt dessen Post-its
+  function openBoard(id) {
+    currentBoard = id;
+    try { localStorage.setItem('pinnwandBoard', id); } catch (e) {}
+    stopNotes();
+    const userDoc = firebase.firestore().collection('users').doc(userUid);
+    notesRef = id === 'main'
+      ? userDoc.collection('notes')
+      : userDoc.collection('boards').doc(id).collection('notes');
+    subscribeNotes();
+    renderBoardSelect();
+  }
+
+  function subscribeNotes() {
     // includeMetadataChanges: der Status wird auch nach der Server-Bestätigung aktualisiert
     unsubscribe = notesRef.onSnapshot({ includeMetadataChanges: true }, snap => {
       snap.docChanges().forEach(ch => {
@@ -582,7 +637,7 @@
     });
   }
 
-  function stopListening() {
+  function stopNotes() {
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
@@ -591,8 +646,20 @@
     items.clear();
     els.forEach(el => el.remove());
     els.clear();
+  }
+
+  function stopListening() {
+    stopNotes();
+    if (unsubBoards) {
+      unsubBoards();
+      unsubBoards = null;
+    }
+    boardsRef = null;
+    boardsLoaded = false;
+    boardList = [{ id: 'main', name: 'Meine Pinnwand' }];
     statusEl.textContent = 'Nicht angemeldet';
     statusEl.classList.remove('error');
+    renderBoardSelect();
     updateFilter();
   }
 
@@ -603,6 +670,94 @@
   canvas.classList.toggle('free', mode === 'free');
   // Raster der freien Ansicht: feste Plätze über die ganze Fläche, Lücken sind erlaubt
   const CELL_W = 184, CELL_H = 160, PAD = 14;
+  // Feste Spaltenzahl auf allen Geräten; kleine Bildschirme sehen dasselbe Raster, nur verkleinert
+  const COLS = 4;
+  const LOGICAL_W = COLS * CELL_W + PAD;
+  const ZOOM_LEVELS = [0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 2];
+  function defaultZoom() {
+    const cap = Math.min((board.clientWidth - 16) / LOGICAL_W, 1.25);
+    let z = ZOOM_LEVELS[0];
+    ZOOM_LEVELS.forEach(l => { if (l <= cap) z = l; });
+    return z;
+  }
+  let zoom = defaultZoom();
+  try {
+    const saved = parseFloat(localStorage.getItem('pinnwandZoom'));
+    if (ZOOM_LEVELS.includes(saved)) zoom = saved;
+  } catch (e) {}
+  const zoomLabel = document.getElementById('zoomLabel');
+  function applyZoom() {
+    canvas.style.transformOrigin = '0 0';
+    canvas.style.transform = `scale(${zoom})`;
+    zoomLabel.textContent = Math.round(zoom * 100) + ' %';
+    growCanvas();
+  }
+  function setZoom(z) {
+    zoom = z;
+    try { localStorage.setItem('pinnwandZoom', String(z)); } catch (e) {}
+    applyZoom();
+  }
+  document.getElementById('zoomIn').addEventListener('click', () => {
+    const next = ZOOM_LEVELS.find(l => l > zoom);
+    if (next) setZoom(next);
+  });
+  document.getElementById('zoomOut').addEventListener('click', () => {
+    const prev = [...ZOOM_LEVELS].reverse().find(l => l < zoom);
+    if (prev) setZoom(prev);
+  });
+  applyZoom();
+
+  // Mehrere Boards: Hauptboard = users/{uid}/notes, weitere = users/{uid}/boards/{id}/notes
+  let userUid = null, boardsRef = null, unsubBoards = null, boardsLoaded = false;
+  let currentBoard = 'main';
+  try { currentBoard = localStorage.getItem('pinnwandBoard') || 'main'; } catch (e) {}
+  let boardList = [{ id: 'main', name: 'Meine Pinnwand' }];
+  const boardSelect = document.getElementById('boardSelect');
+  const boardDeleteBtn = document.getElementById('boardDelete');
+  function renderBoardSelect() {
+    boardSelect.innerHTML = '';
+    boardList.forEach(b => {
+      const o = document.createElement('option');
+      o.value = b.id;
+      o.textContent = b.name;
+      boardSelect.appendChild(o);
+    });
+    boardSelect.value = currentBoard;
+    boardDeleteBtn.disabled = currentBoard === 'main';
+  }
+  boardSelect.addEventListener('change', () => openBoard(boardSelect.value));
+  document.getElementById('boardNew').addEventListener('click', () => {
+    if (!boardsRef) return;
+    const name = (prompt('Name des neuen Boards:') || '').trim();
+    if (!name) return;
+    boardsRef.add({ name, createdAt: Date.now() }).then(ref => openBoard(ref.id));
+  });
+  document.getElementById('boardRename').addEventListener('click', () => {
+    if (!boardsRef) return;
+    const cur = boardList.find(b => b.id === currentBoard);
+    const name = (prompt('Neuer Name für dieses Board:', cur ? cur.name : '') || '').trim();
+    if (!name) return;
+    boardsRef.doc(currentBoard).set({ name }, { merge: true });
+  });
+  boardDeleteBtn.addEventListener('click', () => {
+    if (!boardsRef || currentBoard === 'main') return;
+    const cur = boardList.find(b => b.id === currentBoard);
+    if (!confirm(`Board „${cur ? cur.name : ''}“ mit allen Post-its löschen?`)) return;
+    const id = currentBoard;
+    const oldNotes = notesRef;
+    openBoard('main');
+    boardsRef.doc(id).delete();
+    if (oldNotes) {
+      oldNotes.get().then(snap => {
+        const batch = firebase.firestore().batch();
+        snap.forEach(doc => batch.delete(doc.ref));
+        return batch.commit();
+      }).catch(err => {
+        statusEl.textContent = 'Board nicht vollständig gelöscht: ' + err.message;
+        statusEl.classList.add('error');
+      });
+    }
+  });
 
   function setMenu(open) {
     menuEl.classList.toggle('hidden', !open);
@@ -1099,18 +1254,13 @@
 
   // Das schwebende Post-it folgt dem Finger; der Platzhalter wandert durchs Raster
   // Position im Layout, unabhängig von laufenden Animationen (Transformationen werden ignoriert)
+  // Position im Raster in logischen Einheiten (ohne Zoom)
   function layoutRect(el) {
-    const b = board.getBoundingClientRect();
-    return {
-      left: b.left + el.offsetLeft - board.scrollLeft,
-      top: b.top + el.offsetTop - board.scrollTop,
-      width: el.offsetWidth,
-      height: el.offsetHeight
-    };
+    return { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
   }
 
   // Freie Ansicht: Plätze des Rasters (Spalten richten sich nach der Breite des Boards)
-  function gridCols() { return Math.max(1, Math.floor((board.clientWidth - PAD) / CELL_W)); }
+  function gridCols() { return COLS; }
   function slotPos(s, cols) {
     return { x: PAD + (s % cols) * CELL_W, y: PAD + Math.floor(s / cols) * CELL_H };
   }
@@ -1183,8 +1333,8 @@
   function showSlotHints(cols, h, maxSlot) {
     const layer = document.createElement('div');
     layer.className = 'slotLayer';
-    layer.style.left = canvas.offsetLeft + 'px';
-    layer.style.top = canvas.offsetTop + 'px';
+    layer.style.transformOrigin = '0 0';
+    layer.style.transform = `scale(${zoom})`;
     const rows = Math.ceil((Math.max(maxSlot, 0) + 1 + cols * 2) / cols);
     for (let s = 0; s < rows * cols; s++) {
       const p = slotPos(s, cols);
@@ -1213,17 +1363,11 @@
 
   // Die Fläche wächst mit den Post-its (nur in der freien Ansicht)
   function growCanvas() {
-    if (mode !== 'free') {
-      canvas.style.width = '';
-      canvas.style.height = '';
-      return;
-    }
-    let w = board.clientWidth, h = board.clientHeight;
+    let h = board.clientHeight / zoom;
     canvas.querySelectorAll(':scope > .note').forEach(n => {
-      w = Math.max(w, n.offsetLeft + n.offsetWidth + 40);
       h = Math.max(h, n.offsetTop + n.offsetHeight + 40);
     });
-    canvas.style.width = w + 'px';
+    canvas.style.width = LOGICAL_W + 'px';
     canvas.style.height = h + 'px';
   }
 
@@ -1239,8 +1383,8 @@
   function moveDrag(x, y) {
     if (drag.free) {
       const c = canvas.getBoundingClientRect();
-      const fl = Math.max(0, x - drag.offX - c.left);
-      const ft = Math.max(0, y - drag.offY - c.top);
+      const fl = Math.max(0, (x - drag.offX - c.left) / zoom);
+      const ft = Math.max(0, (y - drag.offY - c.top) / zoom);
       drag.note.style.left = fl + 'px';
       drag.note.style.top = ft + 'px';
       // Zielplatz: nächstliegender Platz zur oberen linken Ecke des Post-its
