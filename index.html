@@ -1023,24 +1023,50 @@
     };
   }
 
-  function moveDrag(x, y) {
-    drag.note.style.left = (x - drag.offX) + 'px';
-    drag.note.style.top = (y - drag.offY) + 'px';
+  // Anteil der Fläche von Feld b, der von Rechteck a überdeckt wird
+  function overlapRatio(a, b) {
+    const w = Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left));
+    const h = Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+    return (w * h) / (b.width * b.height);
+  }
 
-    // Die Mitte des schwebenden Post-its bestimmt das Ziel. Nur die innere Zone eines Feldes zählt,
-    // so entstehen keine Sprünge an den Kanten zwischen zwei Feldern.
-    const fx = x - drag.offX + drag.w / 2;
-    const fy = y - drag.offY + drag.h / 2;
+  const COVER_RATIO = 0.66; // ab ca. zwei Dritteln Überdeckung rücken die anderen Post-its auf
+
+  function moveDrag(x, y) {
+    const fl = x - drag.offX;
+    const ft = y - drag.offY;
+    drag.note.style.left = fl + 'px';
+    drag.note.style.top = ft + 'px';
+    const f = { left: fl, top: ft, width: drag.w, height: drag.h };
+    const fcx = fl + drag.w / 2;
+    const fcy = ft + drag.h / 2;
+
+    // 1. Feld, das am stärksten überdeckt wird, bekommt den Platz
+    let best = null;
+    let bestRatio = 0;
     for (const el of canvas.children) {
       if (el === drag.ph || el.style.display === 'none') continue;
       const r = layoutRect(el);
-      const inside = fx >= r.left + r.width * 0.25 && fx <= r.left + r.width * 0.75
-                  && fy >= r.top + r.height * 0.25 && fy <= r.top + r.height * 0.75;
-      if (!inside) continue;
-      const after = fx > r.left + r.width / 2;
+      const ratio = overlapRatio(f, r);
+      if (ratio > bestRatio) { bestRatio = ratio; best = { el, r }; }
+    }
+    if (best && bestRatio >= COVER_RATIO) {
+      const { el, r } = best;
+      const sameRow = Math.abs(fcy - (r.top + r.height / 2)) < r.height / 2;
+      const after = sameRow ? fcx > r.left + r.width / 2 : fcy > r.top + r.height / 2;
       const ref = after ? el.nextSibling : el;
       if (ref !== drag.ph) animateReflow(() => canvas.insertBefore(drag.ph, ref));
       return;
+    }
+
+    // 2. Freier Bereich unterhalb bzw. rechts neben der letzten Aufgabe: ans Ende
+    const visible = [...canvas.children].filter(c => c !== drag.ph && c.style.display !== 'none');
+    const last = visible[visible.length - 1];
+    if (!last) return;
+    const lr = layoutRect(last);
+    const inFreeArea = fcy > lr.top + lr.height || (fcy > lr.top && fcx > lr.left + lr.width);
+    if (inFreeArea && canvas.lastElementChild !== drag.ph) {
+      animateReflow(() => canvas.appendChild(drag.ph));
     }
   }
 
