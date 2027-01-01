@@ -933,9 +933,11 @@
     if (!drag || drag.lifted) return;
     clearTimeout(drag.timer);
     const note = drag.note;
-    const r = note.getBoundingClientRect();
+    const r = layoutRect(note);
     drag.offX = x - r.left;
     drag.offY = y - r.top;
+    drag.w = r.width;
+    drag.h = r.height;
 
     const ph = document.createElement('div');
     ph.className = 'ph';
@@ -1010,31 +1012,47 @@
   document.addEventListener('pointercancel', finishDrag);
 
   // Das schwebende Post-it folgt dem Finger; der Platzhalter wandert durchs Raster
-  function moveDrag(x, y) {
-    const note = drag.note;
-    note.style.left = (x - drag.offX) + 'px';
-    note.style.top = (y - drag.offY) + 'px';
+  // Position im Layout, unabhängig von laufenden Animationen (Transformationen werden ignoriert)
+  function layoutRect(el) {
+    const b = board.getBoundingClientRect();
+    return {
+      left: b.left + el.offsetLeft - board.scrollLeft,
+      top: b.top + el.offsetTop - board.scrollTop,
+      width: el.offsetWidth,
+      height: el.offsetHeight
+    };
+  }
 
-    const under = document.elementFromPoint(x, y);
-    const target = under && under.closest ? under.closest('.note') : null;
-    if (!target || target.parentElement !== canvas) return;
-    const r = target.getBoundingClientRect();
-    const sameRow = Math.abs(y - (r.top + r.height / 2)) < r.height / 2;
-    const after = sameRow ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
-    const ref = after ? target.nextSibling : target;
-    if (ref === drag.ph) return;
-    animateReflow(() => canvas.insertBefore(drag.ph, ref));
+  function moveDrag(x, y) {
+    drag.note.style.left = (x - drag.offX) + 'px';
+    drag.note.style.top = (y - drag.offY) + 'px';
+
+    // Die Mitte des schwebenden Post-its bestimmt das Ziel. Nur die innere Zone eines Feldes zählt,
+    // so entstehen keine Sprünge an den Kanten zwischen zwei Feldern.
+    const fx = x - drag.offX + drag.w / 2;
+    const fy = y - drag.offY + drag.h / 2;
+    for (const el of canvas.children) {
+      if (el === drag.ph || el.style.display === 'none') continue;
+      const r = layoutRect(el);
+      const inside = fx >= r.left + r.width * 0.25 && fx <= r.left + r.width * 0.75
+                  && fy >= r.top + r.height * 0.25 && fy <= r.top + r.height * 0.75;
+      if (!inside) continue;
+      const after = fx > r.left + r.width / 2;
+      const ref = after ? el.nextSibling : el;
+      if (ref !== drag.ph) animateReflow(() => canvas.insertBefore(drag.ph, ref));
+      return;
+    }
   }
 
   // Die übrigen Post-its gleiten sanft an ihre neue Position
   function animateReflow(change) {
     const nodes = [...canvas.children];
-    const before = new Map(nodes.map(n => [n, n.getBoundingClientRect()]));
+    const before = new Map(nodes.map(n => [n, layoutRect(n)]));
     change();
     nodes.forEach(n => {
       const b = before.get(n);
       if (!b || !n.isConnected) return;
-      const a = n.getBoundingClientRect();
+      const a = layoutRect(n);
       const dx = b.left - a.left;
       const dy = b.top - a.top;
       if (dx === 0 && dy === 0) return;
