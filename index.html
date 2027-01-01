@@ -78,6 +78,24 @@
   .gmenu .sep { height: 1px; background: #ddd; margin: 4px 0; }
   .gmenu input { width: 100%; padding: 7px; font-size: 14px; border: 1px solid #aaa; border-radius: 4px; }
   #board { touch-action: manipulation; }
+  #addFab {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background: #ffb300;
+    color: #222;
+    font-size: 32px;
+    line-height: 52px;
+    padding: 0;
+    text-align: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    cursor: pointer;
+    z-index: 400;
+  }
   #userInfo { font-size: 12px; color: #ccc; }
   #logout { font-size: 12px; padding: 4px 10px; }
   #login {
@@ -294,6 +312,10 @@
   }
   .note .today.on { background: #222; color: #fff; border-color: #222; }
   .note .body { white-space: pre-wrap; word-wrap: break-word; }
+  .note .body:empty::before {
+    content: attr(data-placeholder);
+    color: rgba(0,0,0,0.35);
+  }
   .note .body[contenteditable="true"] { cursor: text; user-select: text; }
   /* Listenansicht auf schmalen Bildschirmen: so viele Spalten wie passen (mind. 2 auf dem Smartphone) */
   body.list #canvas {
@@ -354,12 +376,6 @@
 
 <div id="menu">
 <div id="toolbar">
-  <input id="newText" placeholder="Aufgabe eingeben …">
-  <select id="newDuration"></select>
-  <input id="newGroup" list="groupList" placeholder="Gruppe (optional)">
-  <datalist id="groupList"></datalist>
-  <label>Erledigt bis <input id="newDue" type="date"></label>
-  <button id="addNote">+ Post-it</button>
   <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
   <button id="toggleChronik">Erledigt</button>
   <span id="userInfo"></span>
@@ -420,12 +436,14 @@
 
   // Doppelklick oder Doppeltipp auf die freie Fläche legt ein neues Post-it an
   let pendingEdit = null; // id des neuen Post-its, der direkt zum Benennen geöffnet wird
+  // Doppeltipp auf freie Fläche (Board oder Canvas), großzügiges Zeitfenster für Smartphones
   let lastTap = { t: 0, x: 0, y: 0 };
-  canvas.addEventListener('pointerup', e => {
-    if (e.target !== canvas) return;
+  board.addEventListener('pointerup', e => {
+    if (e.target !== canvas && e.target !== board) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const now = Date.now();
-    const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
-    if (now - lastTap.t < 350 && close) {
+    const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
+    if (now - lastTap.t < 500 && close) {
       lastTap = { t: 0, x: 0, y: 0 };
       createNoteAt(e);
     } else {
@@ -437,13 +455,13 @@
     if (!notesRef) return;
     const c = canvas.getBoundingClientRect();
     const listMode = document.body.classList.contains('list');
-    const pos = listMode
+    const pos = (listMode || !e)
       ? findFreePosition()
       : { x: Math.max(0, e.clientX - c.left - NOTE_W / 2), y: Math.max(0, e.clientY - c.top - NOTE_H / 2) };
     const ref = notesRef.doc();
     pendingEdit = ref.id;
     ref.set({
-      text: 'Neue Aufgabe',
+      text: '',
       minutes: CATEGORIES[0].min,
       group: '',
       due: null,
@@ -456,11 +474,6 @@
   }
   // Beim Drehen des Geräts oder Ändern des Fensters die Fläche neu berechnen
   window.addEventListener('resize', () => updateFilter());
-  const newText = document.getElementById('newText');
-  const newDuration = document.getElementById('newDuration');
-  const newGroup = document.getElementById('newGroup');
-  const newDue = document.getElementById('newDue');
-  const groupList = document.getElementById('groupList');
   const durationFilter = document.getElementById('durationFilter');
   const groupFilter = document.getElementById('groupFilter');
   const archivePanel = document.getElementById('archive');
@@ -687,11 +700,6 @@
 
   /* ===== Filter ===== */
   CATEGORIES.forEach((cat, i) => {
-    const opt = document.createElement('option');
-    opt.value = i;
-    opt.textContent = cat.label;
-    newDuration.appendChild(opt);
-
     const chip = document.createElement('button');
     chip.className = 'chip';
     chip.textContent = cat.label;
@@ -751,13 +759,6 @@
         groupFilter.appendChild(chip);
       });
 
-    // Vorschläge für das Gruppenfeld
-    groupList.innerHTML = '';
-    keys.filter(k => k !== '').forEach(k => {
-      const o = document.createElement('option');
-      o.value = k;
-      groupList.appendChild(o);
-    });
   }
 
   function updateFilter() {
@@ -855,6 +856,50 @@
     positionGroupMenu(anchor);
   }
 
+  /* ===== Dauerauswahl am Post-it ===== */
+  const durMenu = document.createElement('div');
+  durMenu.className = 'gmenu';
+  durMenu.style.display = 'none';
+  document.body.appendChild(durMenu);
+
+  function closeDurMenu() {
+    durMenu.style.display = 'none';
+    durMenu.innerHTML = '';
+  }
+
+  document.addEventListener('pointerdown', e => {
+    if (durMenu.style.display !== 'none' && !durMenu.contains(e.target)) closeDurMenu();
+  });
+
+  function placeMenu(menu, anchor) {
+    menu.style.display = 'block';
+    const r = anchor.getBoundingClientRect();
+    const mw = menu.offsetWidth;
+    const mh = menu.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8));
+    let top = r.bottom + 4;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
+  function openDurationMenu(id, anchor) {
+    const cur = catIndex(items.get(id)?.minutes ?? 1);
+    durMenu.innerHTML = '';
+    CATEGORIES.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.textContent = c.label;
+      b.style.borderLeft = `14px solid ${c.color}`;
+      if (i === cur) b.classList.add('active');
+      b.addEventListener('click', () => {
+        notesRef.doc(id).update({ minutes: c.min });
+        closeDurMenu();
+      });
+      durMenu.appendChild(b);
+    });
+    placeMenu(durMenu, anchor);
+  }
+
   /* ===== Post-its ===== */
   let zCounter = 1;
 
@@ -872,6 +917,7 @@
 
     const body = document.createElement('div');
     body.className = 'body';
+    body.dataset.placeholder = 'Neue Aufgabe';
 
     const done = document.createElement('span');
     done.className = 'done';
@@ -906,10 +952,9 @@
       el.addEventListener('pointerdown', e => e.stopPropagation());
     });
 
-    dur.addEventListener('click', () => {
-      const d = items.get(id);
-      const next = CATEGORIES[(catIndex(d.minutes) + 1) % CATEGORIES.length];
-      notesRef.doc(id).update({ minutes: next.min });
+    dur.addEventListener('click', e => {
+      e.stopPropagation();
+      openDurationMenu(id, dur);
     });
 
     done.addEventListener('click', () => {
@@ -943,7 +988,7 @@
     });
     body.addEventListener('blur', () => {
       body.contentEditable = false;
-      const txt = body.textContent.trim() || 'Neue Aufgabe';
+      const txt = body.textContent.trim();
       const d = items.get(id);
       if (d && txt !== d.text) notesRef.doc(id).update({ text: txt });
     });
@@ -1203,28 +1248,13 @@
   }
 
   /* ===== Neue Aufgabe ===== */
-  document.getElementById('addNote').addEventListener('click', () => {
-    if (!notesRef) return;
-    const text = newText.value.trim() || 'Neue Aufgabe';
-    const cat = CATEGORIES[Number(newDuration.value)];
-    const pos = findFreePosition();
-    notesRef.add({
-      text,
-      minutes: cat.min,
-      group: newGroup.value.trim(),
-      due: newDue.value || null,
-      x: pos.x,
-      y: pos.y,
-      archived: false,
-      fresh: true,
-      createdAt: Date.now()
-    });
-    newText.value = '';
-    newDue.value = '';
-  });
-  newText.addEventListener('keydown', e => {
-    if (e.key === 'Enter') document.getElementById('addNote').click();
-  });
+  // Schwebender +-Button unten rechts für neue Post-its
+  const addFab = document.createElement('button');
+  addFab.id = 'addFab';
+  addFab.textContent = '+';
+  addFab.title = 'Neues Post-it';
+  document.body.appendChild(addFab);
+  addFab.addEventListener('click', () => createNoteAt(null));
 
   updateFilter();
 </script>
