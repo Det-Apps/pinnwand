@@ -134,7 +134,8 @@
     -webkit-touch-callout: none;
     touch-action: pan-y;
   }
-  .note.lifting { opacity: 0.85; box-shadow: 0 8px 18px rgba(0,0,0,0.35); cursor: grabbing; }
+  .note.lifting { opacity: 0.92; box-shadow: 0 10px 22px rgba(0,0,0,0.35); cursor: grabbing; }
+  .ph { border: 2px dashed rgba(0,0,0,0.18); border-radius: 4px; }
   .note .duration {
     position: absolute;
     top: 6px;
@@ -923,43 +924,80 @@
     if (note.querySelector('.body').isContentEditable) return;
 
     const isMouse = e.pointerType === 'mouse';
-    drag = { note, id, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, isMouse, lifted: false, timer: null };
-    if (!isMouse) drag.timer = setTimeout(lift, HOLD_MS);
+    drag = { note, id, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, isMouse, lifted: false, timer: null, ph: null, offX: 0, offY: 0 };
+    if (!isMouse) drag.timer = setTimeout(() => lift(drag.cx, drag.cy), HOLD_MS);
   }
 
-  function lift() {
+  // Post-it hebt sich ab und folgt dem Finger; an seiner Stelle bleibt ein gestrichelter Platzhalter
+  function lift(x, y) {
     if (!drag || drag.lifted) return;
     clearTimeout(drag.timer);
+    const note = drag.note;
+    const r = note.getBoundingClientRect();
+    drag.offX = x - r.left;
+    drag.offY = y - r.top;
+
+    const ph = document.createElement('div');
+    ph.className = 'ph';
+    ph.style.height = r.height + 'px';
+    drag.ph = ph;
+    canvas.insertBefore(ph, note);
+
+    document.body.appendChild(note);
+    Object.assign(note.style, {
+      position: 'fixed',
+      left: r.left + 'px',
+      top: r.top + 'px',
+      width: r.width + 'px',
+      height: r.height + 'px',
+      margin: '0',
+      zIndex: '1000',
+      pointerEvents: 'none',
+      transition: 'none',
+      transform: 'scale(1.05)'
+    });
+    note.classList.add('lifting');
+
     drag.lifted = true;
     draggingNow = true;
-    drag.note.classList.add('lifting');
-    drag.note.style.pointerEvents = 'none';
     if (navigator.vibrate) navigator.vibrate(15);
   }
 
   function finishDrag(e) {
     if (!drag || (e && e.pointerId !== drag.pointerId)) return;
     clearTimeout(drag.timer);
-    const wasLifted = drag.lifted;
-    drag.note.classList.remove('lifting');
-    drag.note.style.pointerEvents = '';
+    const { note, ph, lifted, id } = drag;
     drag = null;
-    if (wasLifted) {
-      draggingNow = false;
-      saveOrder();
+    if (!lifted) return;
+
+    note.classList.remove('lifting');
+    ['position', 'left', 'top', 'width', 'height', 'margin', 'zIndex', 'pointerEvents', 'transition', 'transform']
+      .forEach(p => { note.style[p] = ''; });
+    draggingNow = false;
+
+    // Während des Ziehens wurde die Aufgabe ggf. von einem anderen Gerät gelöscht
+    if (!els.has(id)) {
+      note.remove();
+      if (ph) ph.remove();
+      return;
     }
+    if (ph && ph.parentNode === canvas) canvas.replaceChild(note, ph);
+    else canvas.appendChild(note);
+    saveOrder();
   }
 
   document.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.cx = e.clientX;
+    drag.cy = e.clientY;
     if (!drag.lifted) {
       // Bewegung vor dem Halten: bei Touch wird gescrollt, daher abbrechen
       const dist = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
-      if (drag.isMouse && dist > 5) lift();
+      if (drag.isMouse && dist > 5) lift(e.clientX, e.clientY);
       else if (!drag.isMouse && dist > 10) { clearTimeout(drag.timer); drag = null; }
       return;
     }
-    reorderAt(e.clientX, e.clientY);
+    moveDrag(e.clientX, e.clientY);
     autoScroll(e.clientY);
   });
 
@@ -971,14 +1009,41 @@
   document.addEventListener('pointerup', finishDrag);
   document.addEventListener('pointercancel', finishDrag);
 
-  function reorderAt(x, y) {
+  // Das schwebende Post-it folgt dem Finger; der Platzhalter wandert durchs Raster
+  function moveDrag(x, y) {
+    const note = drag.note;
+    note.style.left = (x - drag.offX) + 'px';
+    note.style.top = (y - drag.offY) + 'px';
+
     const under = document.elementFromPoint(x, y);
     const target = under && under.closest ? under.closest('.note') : null;
-    if (!target || target === drag.note || target.parentElement !== canvas) return;
+    if (!target || target.parentElement !== canvas) return;
     const r = target.getBoundingClientRect();
     const sameRow = Math.abs(y - (r.top + r.height / 2)) < r.height / 2;
     const after = sameRow ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
-    canvas.insertBefore(drag.note, after ? target.nextSibling : target);
+    const ref = after ? target.nextSibling : target;
+    if (ref === drag.ph) return;
+    animateReflow(() => canvas.insertBefore(drag.ph, ref));
+  }
+
+  // Die übrigen Post-its gleiten sanft an ihre neue Position
+  function animateReflow(change) {
+    const nodes = [...canvas.children];
+    const before = new Map(nodes.map(n => [n, n.getBoundingClientRect()]));
+    change();
+    nodes.forEach(n => {
+      const b = before.get(n);
+      if (!b || !n.isConnected) return;
+      const a = n.getBoundingClientRect();
+      const dx = b.left - a.left;
+      const dy = b.top - a.top;
+      if (dx === 0 && dy === 0) return;
+      n.style.transition = 'none';
+      n.style.transform = `translate(${dx}px, ${dy}px)`;
+      void n.offsetWidth;
+      n.style.transition = 'transform 0.2s ease';
+      n.style.transform = '';
+    });
   }
 
   function autoScroll(y) {
