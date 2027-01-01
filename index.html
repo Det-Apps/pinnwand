@@ -17,26 +17,26 @@
     display: flex;
     flex-direction: column;
   }
-  #toolbar {
-    padding: 8px 12px;
-    background: #3a3a3a;
-    color: #fff;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+
+  /* Anmeldung */
+  #login {
+    position: fixed;
+    inset: 0;
+    background: #f7f7f5;
+    display: none;
     align-items: center;
+    justify-content: center;
+    z-index: 1000;
   }
-  #toolbar button, #toolbar select, #toolbar input {
-    padding: 6px 10px;
-    border: none;
-    border-radius: 4px;
-    font-size: 14px;
-  }
-  #toolbar button { cursor: pointer; background: #fff; }
-  #newText { width: 200px; }
-  #newGroup { width: 130px; }
-  #toolbar label { font-size: 13px; color: #ccc; display: flex; align-items: center; gap: 4px; }
-  #status { font-size: 12px; color: #9e9e9e; }
+  .loginBox { text-align: center; color: #222; padding: 16px; }
+  .loginBox h2 { margin-bottom: 6px; }
+  .loginBox input { width: 260px; max-width: 90vw; padding: 8px; font-size: 15px; margin: 4px 0; border: 1px solid #aaa; border-radius: 4px; }
+  .loginButtons { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+  #login button { padding: 10px 18px; font-size: 16px; border: none; border-radius: 4px; background: #3a3a3a; color: #fff; cursor: pointer; }
+  #loginError { color: #c62828; font-size: 14px; min-height: 20px; }
+  #forgotBtn { color: #1565c0; font-size: 14px; }
+
+  /* Kopfleiste und Menü */
   #menuBar {
     padding: 6px 12px;
     background: #2b2b2b;
@@ -47,83 +47,27 @@
     gap: 10px;
     font-size: 13px;
   }
-  #menuBar #status { margin-left: auto; }
-  #menuBar button { padding: 4px 10px; border: none; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; }
-  #menu.hidden { display: none; }
-  .gmenu {
-    position: fixed;
-    background: #fff;
-    color: #222;
-    border: 1px solid #999;
-    border-radius: 6px;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-    padding: 6px;
-    min-width: 180px;
-    font-size: 14px;
-    z-index: 2000;
-  }
-  .gmenu button {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 7px 8px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 14px;
-    border-radius: 4px;
-  }
-  .gmenu button:hover { background: #eee; }
-  .gmenu button.active { font-weight: bold; }
-  .gmenu .sep { height: 1px; background: #ddd; margin: 4px 0; }
-  .gmenu input { width: 100%; padding: 7px; font-size: 14px; border: 1px solid #aaa; border-radius: 4px; }
-  #board { touch-action: manipulation; }
-  #addFab {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    width: 56px;
-    height: 56px;
-    border: none;
-    border-radius: 50%;
-    background: #ffb300;
-    color: #222;
-    font-size: 32px;
-    line-height: 52px;
-    padding: 0;
-    text-align: center;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
-    cursor: pointer;
-    z-index: 400;
-  }
+  #menuBar #status { margin-left: auto; font-size: 12px; color: #9e9e9e; }
+  #status.error { color: #ff8a80; }
   #userInfo { font-size: 12px; color: #ccc; }
-  #logout { font-size: 12px; padding: 4px 10px; }
-  #login {
-    position: fixed;
-    inset: 0;
-    background: #f7f7f5;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-  .loginBox { text-align: center; color: #222; }
-  .loginBox input { width: 260px; padding: 8px; font-size: 15px; margin: 4px 0; border: 1px solid #aaa; border-radius: 4px; }
-  .loginButtons { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
-  #loginError { color: #c62828; font-size: 14px; min-height: 20px; }
-  #forgotBtn { color: #1565c0; font-size: 14px; }
-  .loginBox h2 { margin-bottom: 6px; }
-  #login button {
-    padding: 10px 18px;
-    font-size: 16px;
+  #menuBar button, #toolbar button, #showAll {
+    padding: 4px 10px;
     border: none;
     border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  #menu.hidden { display: none; }
+  #toolbar {
+    padding: 8px 12px;
     background: #3a3a3a;
     color: #fff;
-    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
   }
-  #status.error { color: #ff8a80; }
-
   #filterBar {
     padding: 6px 12px;
     background: #4a4a4a;
@@ -142,7 +86,6 @@
     color: #222;
     cursor: pointer;
     font-size: 12px;
-    transition: opacity 0.15s;
   }
   .chip.on { border-color: #222; font-weight: bold; }
   .gchip {
@@ -155,9 +98,10 @@
     font-size: 12px;
   }
   .gchip.on { background: #ffeb3b; border-color: #222; font-weight: bold; }
-  #showAll { margin-left: auto; background: #fff; font-size: 12px; padding: 4px 10px; border: none; border-radius: 4px; cursor: pointer; }
+  #showAll { margin-left: auto; }
 
-  #main { flex: 1; display: flex; min-height: 0; }
+  /* Board: Raster, das sich der Breite anpasst */
+  #main { flex: 1; display: flex; min-height: 0; position: relative; }
   #board {
     position: relative;
     flex: 1;
@@ -165,64 +109,32 @@
     overflow: auto;
     -webkit-overflow-scrolling: touch;
     background: #f7f7f5;
+    touch-action: manipulation;
+  }
+  #canvas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    padding: 14px;
+    align-content: start;
+    min-height: 100%;
   }
 
-  #archive, #chronik {
-    width: 250px;
-    background: #f2f2f2;
-    border-left: 2px solid #3a3a3a;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  #archive.hidden, #chronik.hidden { display: none; }
-  #archive h2, #chronik h2 {
-    margin: 0;
-    padding: 10px 12px;
-    font-size: 15px;
-    background: #e0e0e0;
-    border-bottom: 1px solid #ccc;
-  }
-  #archiveList, #chronikList {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .arch-item {
-    padding: 8px 8px 6px;
-    box-shadow: 1px 2px 4px rgba(0,0,0,0.25);
-    font-size: 13px;
-    color: #222;
-  }
-  .arch-item .meta { font-size: 11px; font-weight: bold; margin-bottom: 4px; opacity: 0.8; }
-  .arch-item .text { white-space: pre-wrap; word-wrap: break-word; margin-bottom: 6px; }
-  .arch-item .actions { display: flex; gap: 6px; }
-  .arch-item .actions button {
-    padding: 3px 8px;
-    border: 1px solid #888;
-    border-radius: 3px;
-    background: #fff;
-    cursor: pointer;
-    font-size: 12px;
-  }
-  .arch-empty { color: #888; font-size: 13px; padding: 6px; }
-  .chron-day { font-weight: bold; font-size: 13px; color: #333; margin-top: 6px; }
-
+  /* Post-its */
   .note {
-    position: absolute;
-    width: 180px;
+    position: relative;
     min-height: 130px;
     padding: 26px 10px 28px;
     box-shadow: 2px 4px 8px rgba(0,0,0,0.3);
     font-size: 14px;
     color: #222;
-    cursor: move;
+    cursor: grab;
     user-select: none;
-    outline: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
   }
+  .note.lifting { opacity: 0.85; box-shadow: 0 8px 18px rgba(0,0,0,0.35); cursor: grabbing; }
   .note .duration {
     position: absolute;
     top: 6px;
@@ -250,6 +162,22 @@
     font-size: 18px;
     color: rgba(0,0,0,0.5);
   }
+  .note .today {
+    position: absolute;
+    top: 5px;
+    right: 46px;
+    width: 19px;
+    height: 19px;
+    border: 1px solid rgba(0,0,0,0.4);
+    border-radius: 50%;
+    background: rgba(255,255,255,0.5);
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 17px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .note .today.on { background: #222; color: #fff; border-color: #222; }
   .note .group {
     position: absolute;
     bottom: 5px;
@@ -278,12 +206,6 @@
   }
   .note .due.overdue { background: #ff5252; color: #fff; }
   .note .due.empty { background: none; color: rgba(0,0,0,0.4); font-weight: normal; }
-  #canvas { position: relative; }
-  .note { touch-action: none; }
-  .note.fresh {
-    outline: 3px solid #ffb300;
-    box-shadow: 0 0 14px 4px rgba(255, 179, 0, 0.7);
-  }
   .note .dueInput {
     position: absolute;
     bottom: 0;
@@ -295,48 +217,43 @@
     border: none;
     padding: 0;
   }
-  .note .today {
-    position: absolute;
-    top: 5px;
-    right: 46px;
-    width: 19px;
-    height: 19px;
-    border: 1px solid rgba(0,0,0,0.4);
-    border-radius: 50%;
-    background: rgba(255,255,255,0.5);
-    font-size: 11px;
-    font-weight: bold;
-    line-height: 17px;
-    text-align: center;
-    cursor: pointer;
+  .note .body { white-space: pre-wrap; word-wrap: break-word; cursor: inherit; }
+  .note .body[contenteditable="true"] { cursor: text; user-select: text; -webkit-user-select: text; }
+  .note .body:empty::before { content: attr(data-placeholder); color: rgba(0,0,0,0.35); }
+
+  /* Ablage und Erledigt */
+  #archive, #chronik {
+    width: 250px;
+    background: #f2f2f2;
+    border-left: 2px solid #3a3a3a;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
-  .note .today.on { background: #222; color: #fff; border-color: #222; }
-  .note .body { white-space: pre-wrap; word-wrap: break-word; }
-  .note .body:empty::before {
-    content: attr(data-placeholder);
-    color: rgba(0,0,0,0.35);
+  #archive.hidden, #chronik.hidden { display: none; }
+  #archive h2, #chronik h2 {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 15px;
+    background: #e0e0e0;
+    border-bottom: 1px solid #ccc;
   }
-  .note .body[contenteditable="true"] { cursor: text; user-select: text; }
-  /* Listenansicht auf schmalen Bildschirmen: so viele Spalten wie passen (mind. 2 auf dem Smartphone) */
-  body.list #canvas {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 12px;
-    padding: 12px;
-    width: 100% !important;
-    height: auto !important;
+  #archiveList, #chronikList {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
-  body.list .note {
-    position: relative;
-    left: auto !important;
-    top: auto !important;
-    width: auto;
-    min-height: 120px;
-    transform: none !important;
-    touch-action: auto;
-  }
+  .arch-item { padding: 8px 8px 6px; box-shadow: 1px 2px 4px rgba(0,0,0,0.25); font-size: 13px; color: #222; }
+  .arch-item .meta { font-size: 11px; font-weight: bold; margin-bottom: 4px; opacity: 0.8; }
+  .arch-item .text { white-space: pre-wrap; word-wrap: break-word; margin-bottom: 6px; }
+  .arch-item .actions { display: flex; gap: 6px; }
+  .arch-item .actions button { padding: 3px 8px; border: 1px solid #888; border-radius: 3px; background: #fff; cursor: pointer; font-size: 12px; }
+  .arch-empty { color: #888; font-size: 13px; padding: 6px; }
+  .chron-day { font-weight: bold; font-size: 13px; color: #333; margin-top: 6px; }
   @media (max-width: 899px) {
-    #main { position: relative; }
     #archive, #chronik {
       position: absolute;
       top: 0;
@@ -346,6 +263,56 @@
       max-width: 360px;
       z-index: 500;
     }
+  }
+
+  /* Kontextmenüs */
+  .gmenu {
+    position: fixed;
+    background: #fff;
+    color: #222;
+    border: 1px solid #999;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    padding: 6px;
+    min-width: 180px;
+    font-size: 14px;
+    z-index: 2000;
+  }
+  .gmenu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 7px 8px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 4px;
+  }
+  .gmenu button:hover { background: #eee; }
+  .gmenu button.active { font-weight: bold; }
+  .gmenu .sep { height: 1px; background: #ddd; margin: 4px 0; }
+  .gmenu input { width: 100%; padding: 7px; font-size: 14px; border: 1px solid #aaa; border-radius: 4px; }
+
+  /* Schwebender +-Button */
+  #addFab {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    width: 42px;
+    height: 42px;
+    border: 1px solid #90caf9;
+    border-radius: 50%;
+    background: #e3f2fd;
+    color: #1565c0;
+    font-size: 22px;
+    line-height: 38px;
+    padding: 0;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    opacity: 0.9;
+    cursor: pointer;
+    z-index: 400;
   }
 </style>
 </head>
@@ -368,25 +335,23 @@
 
 <div id="menuBar">
   <strong>Aufgaben-Pinnwand</strong>
-  <span id="status">Verbinde …</span>
   <span id="userInfo"></span>
   <button id="logout" style="display:none">Abmelden</button>
+  <span id="status">Verbinde …</span>
   <button id="menuToggle">Menü ▲</button>
 </div>
 
 <div id="menu">
-<div id="toolbar">
-  <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
-  <button id="toggleChronik">Erledigt</button>
-  <span id="userInfo"></span>
-</div>
-
-<div id="filterBar">
-  <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
-  <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
-  <div class="filter"><button class="gchip" id="todayBtn">H · Heute</button></div>
-  <button id="showAll">Alle anzeigen</button>
-</div>
+  <div id="toolbar">
+    <button id="toggleArchive">Ablage (<span id="archiveCount">0</span>)</button>
+    <button id="toggleChronik">Erledigt</button>
+  </div>
+  <div id="filterBar">
+    <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
+    <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
+    <div class="filter"><button class="gchip" id="todayBtn">H · Heute</button></div>
+    <button id="showAll">Alle anzeigen</button>
+  </div>
 </div>
 
 <div id="main">
@@ -415,71 +380,16 @@
 
   const board = document.getElementById('board');
   const canvas = document.getElementById('canvas');
-
-  // Ab 900 px Breite: freie Pinnwand. Darunter: Listenansicht in Spalten.
-  const narrowMQ = window.matchMedia('(max-width: 899px)');
-  function applyLayoutMode() {
-    document.body.classList.toggle('list', narrowMQ.matches);
-  }
-  narrowMQ.addEventListener('change', () => updateFilter());
-  applyLayoutMode();
-
-  // Menü ein- und ausklappen (auf dem Smartphone startet es eingeklappt)
-  const menuEl = document.getElementById('menu');
-  const menuToggle = document.getElementById('menuToggle');
-  function setMenu(open) {
-    menuEl.classList.toggle('hidden', !open);
-    menuToggle.textContent = open ? 'Menü ▲' : 'Menü ▼';
-  }
-  menuToggle.addEventListener('click', () => setMenu(menuEl.classList.contains('hidden')));
-  setMenu(!narrowMQ.matches);
-
-  // Doppelklick oder Doppeltipp auf die freie Fläche legt ein neues Post-it an
-  let pendingEdit = null; // id des neuen Post-its, der direkt zum Benennen geöffnet wird
-  // Doppeltipp auf freie Fläche (Board oder Canvas), großzügiges Zeitfenster für Smartphones
-  let lastTap = { t: 0, x: 0, y: 0 };
-  board.addEventListener('pointerup', e => {
-    if (e.target !== canvas && e.target !== board) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const now = Date.now();
-    const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
-    if (now - lastTap.t < 500 && close) {
-      lastTap = { t: 0, x: 0, y: 0 };
-      createNoteAt(e);
-    } else {
-      lastTap = { t: now, x: e.clientX, y: e.clientY };
-    }
-  });
-
-  function createNoteAt(e) {
-    if (!notesRef) return;
-    const c = canvas.getBoundingClientRect();
-    const listMode = document.body.classList.contains('list');
-    const pos = (listMode || !e)
-      ? findFreePosition()
-      : { x: Math.max(0, e.clientX - c.left - NOTE_W / 2), y: Math.max(0, e.clientY - c.top - NOTE_H / 2) };
-    const ref = notesRef.doc();
-    pendingEdit = ref.id;
-    ref.set({
-      text: '',
-      minutes: CATEGORIES[0].min,
-      group: '',
-      due: null,
-      x: pos.x,
-      y: pos.y,
-      archived: false,
-      fresh: false,
-      createdAt: Date.now()
-    });
-  }
-  // Beim Drehen des Geräts oder Ändern des Fensters die Fläche neu berechnen
-  window.addEventListener('resize', () => updateFilter());
   const durationFilter = document.getElementById('durationFilter');
   const groupFilter = document.getElementById('groupFilter');
   const archivePanel = document.getElementById('archive');
   const archiveList = document.getElementById('archiveList');
   const archiveCount = document.getElementById('archiveCount');
+  const chronikPanel = document.getElementById('chronik');
+  const chronikList = document.getElementById('chronikList');
   const statusEl = document.getElementById('status');
+  const menuEl = document.getElementById('menu');
+  const menuToggle = document.getElementById('menuToggle');
 
   const CATEGORIES = [
     { label: '1–15 Min.',   min: 1,  max: 15,  color: '#b9f6ca' },
@@ -490,22 +400,26 @@
     { label: '91–120 Min.', min: 91, max: 120, color: '#d1c4e9' }
   ];
 
-  const durationSelected = new Set(); // Dauer-Filter: leer = alle
-  const groupSelected = new Set();    // Gruppen-Filter: leer = alle
-  let todayOnly = false;              // Filter „H · Heute“
+  const durationSelected = new Set(); // leer = alle
+  const groupSelected = new Set();    // leer = alle
+  let todayOnly = false;
   const durationChips = [];
   const items = new Map(); // id -> Daten aus Firestore
   const els = new Map();   // id -> DOM-Element (nicht archivierte)
+  let notesRef = null;
+  let unsubscribe = null;
+  let pendingEdit = null;  // id eines neu angelegten Post-its, der sofort zum Schreiben geöffnet wird
+  let lastTap = { t: 0, x: 0, y: 0 };
+  let drag = null;         // aktuelles Halten/Ziehen
+  let draggingNow = false;
 
   function catIndex(minutes) {
     const idx = CATEGORIES.findIndex(c => minutes >= c.min && minutes <= c.max);
     return idx === -1 ? 0 : idx;
   }
-
   function groupKey(d) { return d.group || ''; }
   function groupLabel(key) { return key === '' ? 'Ohne Gruppe' : key; }
 
-  // Sichtbar, wenn (keine Dauer gewählt ODER Dauer gewählt) UND (keine Gruppe gewählt ODER Gruppe gewählt)
   function isVisible(d) {
     if (durationSelected.size > 0 && !durationSelected.has(catIndex(d.minutes))) return false;
     if (todayOnly && !d.today) return false;
@@ -522,77 +436,35 @@
     return Math.round((due - today) / 86400000);
   }
 
-  // Sucht die erste freie Stelle auf der Pinnwand (von oben links)
-  const NOTE_W = 180, NOTE_H = 140, GAP = 12;
-  function isFree(x, y, taken) {
-    return taken.every(d => Math.abs(d.x - x) >= NOTE_W + GAP || Math.abs(d.y - y) >= NOTE_H + GAP);
-  }
-  function scanFree(x0, x1, y0, y1, taken) {
-    for (let y = y0; y <= y1; y += 20)
-      for (let x = x0; x <= x1; x += 20)
-        if (isFree(x, y, taken)) return { x, y };
-    return null;
-  }
-  // Freie Stelle: zuerst im sichtbaren Bereich, dann auf der ganzen Fläche, sonst darunter
-  function findFreePosition() {
-    const taken = [...items.values()].filter(d => !d.archived);
-    const vx = board.scrollLeft, vy = board.scrollTop;
-    const vw = board.clientWidth, vh = board.clientHeight;
-    const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    return scanFree(vx + 16, vx + vw - NOTE_W - 16, vy + 16, vy + vh - NOTE_H - 16, taken)
-      || scanFree(16, cw - NOTE_W - 16, 16, ch - NOTE_H - 16, taken)
-      || { x: 16, y: taken.reduce((m, d) => Math.max(m, d.y + NOTE_H), 0) + GAP };
+  // Nächste freie Reihenfolge-Nummer (neue Post-its kommen ans Ende)
+  function nextOrder() {
+    let max = -1;
+    items.forEach(d => { if (typeof d.order === 'number' && d.order > max) max = d.order; });
+    return max + 1;
   }
 
-  // Die Fläche wächst mit dem Inhalt, mindestens aber so groß wie der sichtbare Bereich
-  function resizeCanvas() {
-    if (document.body.classList.contains('list')) {
-      canvas.style.width = '';
-      canvas.style.height = '';
-      return;
-    }
-    const all = [...items.values()].filter(d => !d.archived);
-    const w = Math.max(board.clientWidth, ...all.map(d => d.x + NOTE_W + 40));
-    const h = Math.max(board.clientHeight, ...all.map(d => d.y + NOTE_H + 40));
-    canvas.style.width = w + 'px';
-    canvas.style.height = h + 'px';
+  function cmpNotes(a, b) {
+    const da = items.get(a), db = items.get(b);
+    const oa = da.order ?? Infinity, ob = db.order ?? Infinity;
+    if (oa !== ob) return oa < ob ? -1 : 1;
+    return (da.createdAt || 0) - (db.createdAt || 0);
   }
 
-  /* ===== Firebase ===== */
+  /* ===== 2. Firebase und Anmeldung ===== */
   const configured = !firebaseConfig.apiKey.startsWith('HIER');
-  let notesRef = null;
-
   if (!configured) {
     statusEl.textContent = '⚠ Firebase noch nicht eingerichtet';
     statusEl.classList.add('error');
   } else {
     firebase.initializeApp(firebaseConfig);
-    // Die Daten liegen pro Nutzer unter users/{uid}/notes (siehe startListening)
     firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch(() => {});
+    setupAuth();
+  }
+
+  function setupAuth() {
     const loginEl = document.getElementById('login');
     const userInfo = document.getElementById('userInfo');
     const logoutBtn = document.getElementById('logout');
-
-    // Auf An- und Abmeldung reagieren
-    firebase.auth().onAuthStateChanged(user => {
-      // Alte anonyme Sitzungen aus früheren Versionen beenden
-      if (user && user.isAnonymous) {
-        firebase.auth().signOut();
-        return;
-      }
-      if (user) {
-        loginEl.style.display = 'none';
-        userInfo.textContent = user.displayName || user.email || 'Angemeldet';
-        logoutBtn.style.display = '';
-        startListening(user.uid);
-      } else {
-        stopListening();
-        userInfo.textContent = '';
-        logoutBtn.style.display = 'none';
-        loginEl.style.display = 'flex';
-      }
-    });
-
     const emailInput = document.getElementById('loginEmail');
     const pwInput = document.getElementById('loginPassword');
     const loginError = document.getElementById('loginError');
@@ -618,16 +490,36 @@
       return [emailInput.value.trim(), pwInput.value];
     }
 
+    firebase.auth().onAuthStateChanged(user => {
+      // Alte anonyme Sitzungen aus früheren Versionen beenden
+      if (user && user.isAnonymous) {
+        firebase.auth().signOut();
+        return;
+      }
+      if (user) {
+        loginEl.style.display = 'none';
+        userInfo.textContent = user.email || 'Angemeldet';
+        logoutBtn.style.display = '';
+        startListening(user.uid);
+      } else {
+        stopListening();
+        userInfo.textContent = '';
+        logoutBtn.style.display = 'none';
+        loginEl.style.display = 'flex';
+      }
+    });
+
     document.getElementById('loginBtn').addEventListener('click', () => {
       const [email, pw] = credentials();
       firebase.auth().signInWithEmailAndPassword(email, pw).catch(showLoginError);
     });
-
     document.getElementById('registerBtn').addEventListener('click', () => {
       const [email, pw] = credentials();
       firebase.auth().createUserWithEmailAndPassword(email, pw).catch(showLoginError);
     });
-
+    pwInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('loginBtn').click();
+    });
     document.getElementById('forgotBtn').addEventListener('click', e => {
       e.preventDefault();
       const email = emailInput.value.trim();
@@ -643,35 +535,13 @@
         })
         .catch(showLoginError);
     });
-
-    pwInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') document.getElementById('loginBtn').click();
-    });
-
     logoutBtn.addEventListener('click', () => firebase.auth().signOut());
-  }
-
-  let unsubscribe = null;
-
-  // Beim Abmelden die Pinnwand leeren und die Verbindung beenden
-  function stopListening() {
-    if (unsubscribe) {
-      unsubscribe();
-      unsubscribe = null;
-    }
-    notesRef = null;
-    items.clear();
-    els.forEach(el => el.remove());
-    els.clear();
-    statusEl.textContent = 'Nicht angemeldet';
-    statusEl.classList.remove('error');
-    updateFilter();
   }
 
   // Lädt nur die Aufgaben des angemeldeten Nutzers
   function startListening(uid) {
     notesRef = firebase.firestore().collection('users').doc(uid).collection('notes');
-    // includeMetadataChanges: auch die Bestätigung vom Server meldet sich, sonst bleibt der Status auf „Offline“
+    // includeMetadataChanges: der Status wird auch nach der Server-Bestätigung aktualisiert
     unsubscribe = notesRef.onSnapshot({ includeMetadataChanges: true }, snap => {
       snap.docChanges().forEach(ch => {
         const id = ch.doc.id;
@@ -698,7 +568,28 @@
     });
   }
 
-  /* ===== Filter ===== */
+  function stopListening() {
+    if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = null;
+    }
+    notesRef = null;
+    items.clear();
+    els.forEach(el => el.remove());
+    els.clear();
+    statusEl.textContent = 'Nicht angemeldet';
+    statusEl.classList.remove('error');
+    updateFilter();
+  }
+
+  /* ===== 3. Menü, Filter ===== */
+  function setMenu(open) {
+    menuEl.classList.toggle('hidden', !open);
+    menuToggle.textContent = open ? 'Menü ▲' : 'Menü ▼';
+  }
+  menuToggle.addEventListener('click', () => setMenu(menuEl.classList.contains('hidden')));
+  setMenu(!window.matchMedia('(max-width: 899px)').matches);
+
   CATEGORIES.forEach((cat, i) => {
     const chip = document.createElement('button');
     chip.className = 'chip';
@@ -739,10 +630,8 @@
     renderChronik();
   });
 
-  // Gruppen-Chips aus den vorhandenen Gruppen aufbauen
   function renderGroupFilter() {
     const keys = [...new Set([...items.values()].map(groupKey))];
-    // Nicht mehr vorhandene Gruppen aus der Auswahl entfernen
     groupSelected.forEach(k => { if (!keys.includes(k)) groupSelected.delete(k); });
 
     groupFilter.querySelectorAll('.gchip').forEach(c => c.remove());
@@ -758,116 +647,50 @@
         });
         groupFilter.appendChild(chip);
       });
+  }
 
+  // Reihenfolge im Raster angleichen, nur wenn nötig (verschiebt sonst nichts unnötig)
+  function sortDom() {
+    const sorted = [...els.keys()].sort(cmpNotes);
+    sorted.forEach((id, i) => {
+      const el = els.get(id);
+      if (canvas.children[i] !== el) canvas.insertBefore(el, canvas.children[i] || null);
+    });
   }
 
   function updateFilter() {
-    applyLayoutMode();
     document.getElementById('todayBtn').classList.toggle('on', todayOnly);
     durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
     renderGroupFilter();
-    resizeCanvas();
     els.forEach((_, id) => applyNote(id));
-    applyListOrder();
+    if (!draggingNow) sortDom();
     renderArchive();
     renderChronik();
   }
 
-  // In der Listenansicht: Reihenfolge von oben nach unten, dann links nach rechts
-  function applyListOrder() {
-    const list = document.body.classList.contains('list');
-    const ids = [...els.keys()].sort((a, b) => {
-      const da = items.get(a), db = items.get(b);
-      const ra = Math.floor(da.y / (NOTE_H + GAP));
-      const rb = Math.floor(db.y / (NOTE_H + GAP));
-      return ra !== rb ? ra - rb : da.x - db.x;
-    });
-    ids.forEach((id, i) => { els.get(id).style.order = list ? i : ''; });
-  }
-
-  /* ===== Gruppenauswahl am Post-it ===== */
-  // Das Menü wird im Skript erzeugt, damit es unabhängig von der Reihenfolge im HTML verfügbar ist
+  /* ===== 4. Kontextmenüs: Gruppe und Dauer am Post-it ===== */
   const groupMenu = document.createElement('div');
   groupMenu.className = 'gmenu';
   groupMenu.style.display = 'none';
   document.body.appendChild(groupMenu);
 
-  function closeGroupMenu() {
-    groupMenu.style.display = 'none';
-    groupMenu.innerHTML = '';
-  }
-
-  // Schließen beim Klick außerhalb des Menüs
-  document.addEventListener('pointerdown', e => {
-    if (groupMenu.style.display !== 'none' && !groupMenu.contains(e.target)) closeGroupMenu();
-  });
-
-  function positionGroupMenu(anchor) {
-    groupMenu.style.display = 'block';
-    const r = anchor.getBoundingClientRect();
-    const mw = groupMenu.offsetWidth;
-    const mh = groupMenu.offsetHeight;
-    let left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8));
-    let top = r.bottom + 4;
-    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
-    groupMenu.style.left = left + 'px';
-    groupMenu.style.top = top + 'px';
-  }
-
-  function openGroupMenu(id, anchor) {
-    const current = items.get(id)?.group || '';
-    const groups = [...new Set([...items.values()].map(x => x.group || '').filter(g => g !== ''))]
-      .sort((a, b) => a.localeCompare(b, 'de'));
-
-    const choose = name => {
-      notesRef.doc(id).update({ group: name });
-      closeGroupMenu();
-    };
-    const addBtn = (label, onClick, active = false) => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      if (active) b.classList.add('active');
-      b.addEventListener('click', onClick);
-      groupMenu.appendChild(b);
-    };
-    const addSep = () => {
-      const s = document.createElement('div');
-      s.className = 'sep';
-      groupMenu.appendChild(s);
-    };
-    const showNewInput = () => {
-      groupMenu.innerHTML = '';
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.placeholder = 'Gruppenname';
-      input.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && input.value.trim()) choose(input.value.trim());
-        if (e.key === 'Escape') closeGroupMenu();
-      });
-      groupMenu.appendChild(input);
-      input.focus();
-    };
-
-    groupMenu.innerHTML = '';
-    groups.forEach(g => addBtn(g, () => choose(g), g === current));
-    if (groups.length) addSep();
-    if (current) addBtn('Keine Gruppe', () => choose(''));
-    addBtn('Neu …', showNewInput);
-    positionGroupMenu(anchor);
-  }
-
-  /* ===== Dauerauswahl am Post-it ===== */
   const durMenu = document.createElement('div');
   durMenu.className = 'gmenu';
   durMenu.style.display = 'none';
   document.body.appendChild(durMenu);
 
+  function closeGroupMenu() {
+    groupMenu.style.display = 'none';
+    groupMenu.innerHTML = '';
+  }
   function closeDurMenu() {
     durMenu.style.display = 'none';
     durMenu.innerHTML = '';
   }
 
+  // Beide Menüs schließen beim Tippen außerhalb
   document.addEventListener('pointerdown', e => {
+    if (groupMenu.style.display !== 'none' && !groupMenu.contains(e.target)) closeGroupMenu();
     if (durMenu.style.display !== 'none' && !durMenu.contains(e.target)) closeDurMenu();
   });
 
@@ -900,16 +723,53 @@
     placeMenu(durMenu, anchor);
   }
 
-  /* ===== Post-its ===== */
-  let zCounter = 1;
+  function openGroupMenu(id, anchor) {
+    const current = items.get(id)?.group || '';
+    const groups = [...new Set([...items.values()].map(x => x.group || '').filter(g => g !== ''))]
+      .sort((a, b) => a.localeCompare(b, 'de'));
 
+    const choose = name => {
+      notesRef.doc(id).update({ group: name });
+      closeGroupMenu();
+    };
+    const addBtn = (label, onClick, active = false) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (active) b.classList.add('active');
+      b.addEventListener('click', onClick);
+      groupMenu.appendChild(b);
+    };
+    const showNewInput = () => {
+      groupMenu.innerHTML = '';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Gruppenname';
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && input.value.trim()) choose(input.value.trim());
+        if (e.key === 'Escape') closeGroupMenu();
+      });
+      groupMenu.appendChild(input);
+      input.focus();
+    };
+
+    groupMenu.innerHTML = '';
+    groups.forEach(g => addBtn(g, () => choose(g), g === current));
+    if (groups.length) {
+      const s = document.createElement('div');
+      s.className = 'sep';
+      groupMenu.appendChild(s);
+    }
+    if (current) addBtn('Keine Gruppe', () => choose(''));
+    addBtn('Neu …', showNewInput);
+    placeMenu(groupMenu, anchor);
+  }
+
+  /* ===== 5. Post-its ===== */
   function ensureEl(id) {
     if (els.has(id)) return;
 
     const note = document.createElement('div');
     note.className = 'note';
-    note.style.transform = `rotate(${(Math.random() - 0.5) * 4}deg)`;
-    note.style.zIndex = zCounter++;
 
     const dur = document.createElement('div');
     dur.className = 'duration';
@@ -923,6 +783,11 @@
     done.className = 'done';
     done.textContent = '✓';
     done.title = 'Erledigt – in die Ablage verschieben';
+
+    const todayEl = document.createElement('span');
+    todayEl.className = 'today';
+    todayEl.textContent = 'H';
+    todayEl.title = 'Heute eingeplant';
 
     const del = document.createElement('span');
     del.className = 'delete';
@@ -941,40 +806,27 @@
     dueInput.type = 'date';
     dueInput.className = 'dueInput';
 
-    const todayEl = document.createElement('span');
-    todayEl.className = 'today';
-    todayEl.textContent = 'H';
-    todayEl.title = 'Heute eingeplant';
-
-    note.append(dur, body, done, del, todayEl, grp, due, dueInput);
-
-    [dur, done, del, todayEl, grp, due, dueInput].forEach(el => {
-      el.addEventListener('pointerdown', e => e.stopPropagation());
-    });
+    note.append(dur, body, done, todayEl, del, grp, due, dueInput);
 
     dur.addEventListener('click', e => {
       e.stopPropagation();
       openDurationMenu(id, dur);
     });
-
     done.addEventListener('click', () => {
       notesRef.doc(id).update({ archived: true, doneAt: Date.now(), removedFromArchive: false });
     });
-
-    del.addEventListener('click', () => {
-      notesRef.doc(id).delete();
-    });
-
     todayEl.addEventListener('click', () => {
       notesRef.doc(id).update({ today: !items.get(id)?.today });
     });
-
+    del.addEventListener('click', () => {
+      notesRef.doc(id).delete();
+    });
     grp.addEventListener('click', e => {
       e.stopPropagation();
       openGroupMenu(id, grp);
     });
-
-    due.addEventListener('click', () => {
+    due.addEventListener('click', e => {
+      e.stopPropagation();
       if (dueInput.showPicker) dueInput.showPicker();
       else dueInput.click();
     });
@@ -990,24 +842,21 @@
       body.contentEditable = false;
       const txt = body.textContent.trim();
       const d = items.get(id);
-      if (d && txt !== d.text) notesRef.doc(id).update({ text: txt });
+      if (d && txt !== (d.text || '')) notesRef.doc(id).update({ text: txt });
     });
 
-    makeDraggable(note, body, id);
+    note.addEventListener('pointerdown', e => onNotePointerDown(e, note, id));
+
     canvas.appendChild(note);
     els.set(id, note);
 
-    // Neu angelegt über Doppelklick: sofort zum Benennen öffnen
+    // Neu angelegt: sofort zum Beschriften öffnen
     if (id === pendingEdit) {
       pendingEdit = null;
       setTimeout(() => {
+        note.scrollIntoView({ block: 'nearest' });
         body.contentEditable = true;
         body.focus();
-        const range = document.createRange();
-        range.selectNodeContents(body);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
       }, 0);
     }
   }
@@ -1020,7 +869,7 @@
     }
   }
 
-  // Zeigt die Daten einer Notiz an (Farbe, Dauer, Gruppe, Frist, Text, Position, Filter)
+  // Zeigt die Daten einer Notiz an
   function applyNote(id) {
     const note = els.get(id);
     const d = items.get(id);
@@ -1030,10 +879,8 @@
     note.style.background = CATEGORIES[idx].color;
     note.querySelector('.duration').textContent = CATEGORIES[idx].label;
     note.style.display = isVisible(d) ? '' : 'none';
-    note.classList.toggle('fresh', !!d.fresh);
     note.querySelector('.today').classList.toggle('on', !!d.today);
 
-    // Gruppe
     const grp = note.querySelector('.group');
     if (d.group) {
       grp.textContent = d.group;
@@ -1043,7 +890,6 @@
       grp.classList.add('empty');
     }
 
-    // Frist: nur die verbleibenden Tage werden angezeigt
     const dueEl = note.querySelector('.due');
     const dueInput = note.querySelector('.dueInput');
     if (d.due) {
@@ -1062,73 +908,145 @@
       if (document.activeElement !== dueInput) dueInput.value = '';
     }
 
-    // Position und Text nicht überschreiben, während gezogen oder bearbeitet wird
-    if (!note.dataset.dragging) {
-      note.style.left = d.x + 'px';
-      note.style.top = d.y + 'px';
-    }
     const body = note.querySelector('.body');
-    if (!body.isContentEditable && body.textContent !== d.text) {
-      body.textContent = d.text;
+    if (!body.isContentEditable && body.textContent !== (d.text || '')) {
+      body.textContent = d.text || '';
     }
   }
 
-  function makeDraggable(note, body, id) {
-    let offsetX, offsetY, moved = false, dragging = false;
+  /* ===== 6. Verschieben: Maus ziehen, auf dem Smartphone kurz halten ===== */
+  const HOLD_MS = 300;
 
-    function start(e) {
-      if (body.isContentEditable) return;
-      // In der Listenansicht nicht verschieben, dort scrollt die Seite normal
-      if (document.body.classList.contains('list')) return;
-      // Erste Berührung entfernt die Markierung „neu“
-      if (items.get(id)?.fresh) notesRef.doc(id).update({ fresh: false });
-      dragging = true;
-      moved = false;
-      note.dataset.dragging = '1';
-      const p = e.touches ? e.touches[0] : e;
-      const c = canvas.getBoundingClientRect();
-      offsetX = (p.clientX - c.left) - note.offsetLeft;
-      offsetY = (p.clientY - c.top) - note.offsetTop;
-      note.style.zIndex = zCounter++;
-      e.preventDefault();
+  function onNotePointerDown(e, note, id) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest && e.target.closest('.duration, .done, .delete, .today, .group, .due, .dueInput')) return;
+    if (note.querySelector('.body').isContentEditable) return;
+
+    const isMouse = e.pointerType === 'mouse';
+    drag = { note, id, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, isMouse, lifted: false, timer: null };
+    if (!isMouse) drag.timer = setTimeout(lift, HOLD_MS);
+  }
+
+  function lift() {
+    if (!drag || drag.lifted) return;
+    clearTimeout(drag.timer);
+    drag.lifted = true;
+    draggingNow = true;
+    drag.note.classList.add('lifting');
+    drag.note.style.pointerEvents = 'none';
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+
+  function finishDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+    clearTimeout(drag.timer);
+    const wasLifted = drag.lifted;
+    drag.note.classList.remove('lifting');
+    drag.note.style.pointerEvents = '';
+    drag = null;
+    if (wasLifted) {
+      draggingNow = false;
+      saveOrder();
     }
+  }
 
-    function move(e) {
-      if (!dragging) return;
-      moved = true;
-      const p = e.touches ? e.touches[0] : e;
-      const c = canvas.getBoundingClientRect();
-      let x = p.clientX - c.left - offsetX;
-      let y = p.clientY - c.top - offsetY;
-      x = Math.max(0, Math.min(x, canvas.clientWidth - note.offsetWidth));
-      y = Math.max(0, Math.min(y, canvas.clientHeight - note.offsetHeight));
-      note.style.left = x + 'px';
-      note.style.top = y + 'px';
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.lifted) {
+      // Bewegung vor dem Halten: bei Touch wird gescrollt, daher abbrechen
+      const dist = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+      if (drag.isMouse && dist > 5) lift();
+      else if (!drag.isMouse && dist > 10) { clearTimeout(drag.timer); drag = null; }
+      return;
     }
+    reorderAt(e.clientX, e.clientY);
+    autoScroll(e.clientY);
+  });
 
-    function end() {
-      if (!dragging) return;
-      dragging = false;
-      delete note.dataset.dragging;
-      if (moved) {
-        notesRef.doc(id).update({
-          x: parseFloat(note.style.left),
-          y: parseFloat(note.style.top)
-        });
+  // Während des Verschiebens kein Scrollen auf dem Smartphone
+  document.addEventListener('touchmove', e => {
+    if (drag && drag.lifted) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('pointerup', finishDrag);
+  document.addEventListener('pointercancel', finishDrag);
+
+  function reorderAt(x, y) {
+    const under = document.elementFromPoint(x, y);
+    const target = under && under.closest ? under.closest('.note') : null;
+    if (!target || target === drag.note || target.parentElement !== canvas) return;
+    const r = target.getBoundingClientRect();
+    const sameRow = Math.abs(y - (r.top + r.height / 2)) < r.height / 2;
+    const after = sameRow ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
+    canvas.insertBefore(drag.note, after ? target.nextSibling : target);
+  }
+
+  function autoScroll(y) {
+    const br = board.getBoundingClientRect();
+    if (y < br.top + 60) board.scrollTop -= 12;
+    else if (y > br.bottom - 60) board.scrollTop += 12;
+  }
+
+  // Speichert die Reihenfolge aus der Anordnung im Raster
+  function saveOrder() {
+    if (!notesRef) return;
+    const idOf = new Map([...els].map(([id, el]) => [el, id]));
+    const batch = firebase.firestore().batch();
+    let changed = 0;
+    [...canvas.children].forEach((el, i) => {
+      const id = idOf.get(el);
+      if (id && items.get(id)?.order !== i) {
+        batch.update(notesRef.doc(id), { order: i });
+        changed++;
       }
+    });
+    if (changed) {
+      batch.commit().catch(err => {
+        statusEl.textContent = 'Sortierung nicht gespeichert: ' + err.message;
+        statusEl.classList.add('error');
+      });
     }
-
-    // Pointer-Ereignisse funktionieren für Maus, Finger und Stift gleich
-    note.addEventListener('pointerdown', start);
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', end);
-    document.addEventListener('pointercancel', end);
   }
 
-  // Verbleibende Tage alle 30 Minuten aktualisieren
-  setInterval(() => els.forEach((_, id) => applyNote(id)), 30 * 60 * 1000);
+  /* ===== 7. Neue Post-its: Doppeltipp auf die Fläche oder +-Button ===== */
+  function createNote() {
+    if (!notesRef) return;
+    const ref = notesRef.doc();
+    pendingEdit = ref.id;
+    ref.set({
+      text: '',
+      minutes: CATEGORIES[0].min,
+      group: '',
+      due: null,
+      today: false,
+      order: nextOrder(),
+      archived: false,
+      createdAt: Date.now()
+    });
+  }
 
-  /* ===== Ablage ===== */
+  board.addEventListener('pointerup', e => {
+    if (drag) return;
+    if (e.target !== canvas && e.target !== board) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const now = Date.now();
+    const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
+    if (now - lastTap.t < 500 && close) {
+      lastTap = { t: 0, x: 0, y: 0 };
+      createNote();
+    } else {
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
+    }
+  });
+
+  const addFab = document.createElement('button');
+  addFab.id = 'addFab';
+  addFab.textContent = '+';
+  addFab.title = 'Neues Post-it';
+  document.body.appendChild(addFab);
+  addFab.addEventListener('click', createNote);
+
+  /* ===== 8. Ablage ===== */
   function renderArchive() {
     const archived = [...items].filter(([, d]) => d.archived && !d.removedFromArchive);
     archiveCount.textContent = archived.length;
@@ -1159,7 +1077,7 @@
 
       const text = document.createElement('div');
       text.className = 'text';
-      text.textContent = d.text;
+      text.textContent = d.text || '(ohne Titel)';
 
       const actions = document.createElement('div');
       actions.className = 'actions';
@@ -1167,18 +1085,12 @@
       const reactivate = document.createElement('button');
       reactivate.textContent = '↺ Wieder aktivieren';
       reactivate.addEventListener('click', () => {
-        const pos = findFreePosition();
-        notesRef.doc(id).update({
-          archived: false,
-          fresh: true,
-          x: pos.x,
-          y: pos.y
-        });
+        notesRef.doc(id).update({ archived: false, order: nextOrder() });
       });
 
+      // Nur aus der Ablage ausblenden, der Eintrag bleibt in „Erledigt“ erhalten
       const remove = document.createElement('button');
       remove.textContent = 'Löschen';
-      // Nur aus der Ablage ausblenden, der Eintrag bleibt in „Erledigt“ erhalten
       remove.addEventListener('click', () => notesRef.doc(id).update({ removedFromArchive: true }));
 
       actions.append(reactivate, remove);
@@ -1187,10 +1099,7 @@
     });
   }
 
-  /* ===== Chronik: erledigte Aufgaben der letzten 7 Tage, nach Tagen gruppiert ===== */
-  const chronikPanel = document.getElementById('chronik');
-  const chronikList = document.getElementById('chronikList');
-
+  /* ===== 9. Erledigt: letzte 7 Tage, nach Tagen gruppiert ===== */
   function renderChronik() {
     if (chronikPanel.classList.contains('hidden')) return;
     chronikList.innerHTML = '';
@@ -1198,7 +1107,6 @@
     const startToday = new Date();
     startToday.setHours(0, 0, 0, 0);
     const cutoff = startToday.getTime() - 6 * 86400000;
-    // Alle Aufgaben mit Erledigt-Zeitpunkt der letzten 7 Tage, unabhängig von Ablage oder Board
     const doneItems = [...items.values()].filter(d =>
       d.doneAt && d.doneAt >= cutoff && isVisible(d)
     );
@@ -1239,7 +1147,7 @@
 
         const text = document.createElement('div');
         text.className = 'text';
-        text.textContent = d.text;
+        text.textContent = d.text || '(ohne Titel)';
 
         card.append(meta, text);
         chronikList.appendChild(card);
@@ -1247,17 +1155,10 @@
     }
   }
 
-  /* ===== Neue Aufgabe ===== */
-  // Schwebender +-Button unten rechts für neue Post-its
-  const addFab = document.createElement('button');
-  addFab.id = 'addFab';
-  addFab.textContent = '+';
-  addFab.title = 'Neues Post-it';
-  document.body.appendChild(addFab);
-  addFab.addEventListener('click', () => createNoteAt(null));
+  // Verbleibende Tage alle 30 Minuten aktualisieren
+  setInterval(() => els.forEach((_, id) => applyNote(id)), 30 * 60 * 1000);
 
   updateFilter();
 </script>
-<div id="groupMenu" class="gmenu" style="display:none"></div>
 </body>
 </html>
