@@ -278,6 +278,10 @@
   #zoomBox { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #ccc; border-radius: 20px; padding: 4px 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
   #zoomBox button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #bbb; background: #fafafa; font-size: 18px; line-height: 1; cursor: pointer; }
   #zoomLabel { min-width: 48px; text-align: center; font-size: 13px; color: #555; }
+  .closeX { float: right; border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer; color: #555; padding: 0 4px; }
+  /* Plus-Buttons am Ende jeder Spalte */
+  .addBtn { position: absolute; width: 170px; height: 140px; border: 2px dashed #90a4ae; border-radius: 8px; box-sizing: border-box; font-size: 28px; color: #37474f; cursor: pointer; opacity: 0.55; pointer-events: auto; }
+  .addBtn:hover { opacity: 0.9; }
 
   /* Kontextmenüs */
   .gmenu {
@@ -348,7 +352,7 @@
 </div>
 
 <div id="menuBar">
-  <strong>Aufgaben-Pinnwand</strong>
+  <strong id="boardTitle">Pinnwand-Board</strong>
   <span id="userInfo"></span>
   <button id="logout" style="display:none">Abmelden</button>
   <span id="status">Verbinde …</span>
@@ -367,7 +371,6 @@
     <button id="toggleChronik">Erledigt</button>
   </div>
   <div id="filterBar">
-    <div class="filter" id="durationFilter"><span class="label">Dauer:</span></div>
     <div class="filter" id="groupFilter"><span class="label">Gruppe:</span></div>
     <div class="filter"><button class="gchip" id="todayBtn">H · Heute</button></div>
     <button id="showAll">Alle anzeigen</button>
@@ -382,10 +385,12 @@
     <button id="zoomIn" title="Vergrößern">+</button>
   </div>
   <aside id="archive" class="hidden">
+    <button class="closeX" id="archiveClose" title="Schließen">×</button>
     <h2>Ablage (erledigt)</h2>
     <div id="archiveList"></div>
   </aside>
   <aside id="chronik" class="hidden">
+    <button class="closeX" id="chronikClose" title="Schließen">×</button>
     <h2>Erledigt (letzte 7 Tage)</h2>
     <div id="chronikList"></div>
   </aside>
@@ -573,7 +578,7 @@
     userUid = uid;
     boardsRef = firebase.firestore().collection('users').doc(uid).collection('boards');
     unsubBoards = boardsRef.onSnapshot(snap => {
-      let mainName = 'Meine Pinnwand';
+      let mainName = 'Pinnwand';
       const others = [];
       snap.forEach(doc => {
         const data = doc.data();
@@ -656,7 +661,7 @@
     }
     boardsRef = null;
     boardsLoaded = false;
-    boardList = [{ id: 'main', name: 'Meine Pinnwand' }];
+    boardList = [{ id: 'main', name: 'Pinnwand' }];
     statusEl.textContent = 'Nicht angemeldet';
     statusEl.classList.remove('error');
     renderBoardSelect();
@@ -671,7 +676,7 @@
   // Raster der freien Ansicht: feste Plätze über die ganze Fläche, Lücken sind erlaubt
   const CELL_W = 184, CELL_H = 160, PAD = 14;
   // Feste Spaltenzahl auf allen Geräten; kleine Bildschirme sehen dasselbe Raster, nur verkleinert
-  const COLS = 7;
+  const COLS = CATEGORIES.length; // eine Spalte je Dauer-Art
   const LOGICAL_W = COLS * CELL_W + PAD;
   const ZOOM_LEVELS = [0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 2];
   function defaultZoom() {
@@ -685,12 +690,13 @@
     const saved = parseFloat(localStorage.getItem('pinnwandZoom'));
     if (ZOOM_LEVELS.includes(saved)) zoom = saved;
   } catch (e) {}
+  let addLayer = null; // Ebene mit den Plus-Buttons
   const zoomLabel = document.getElementById('zoomLabel');
   function applyZoom() {
     canvas.style.transformOrigin = '0 0';
     canvas.style.transform = `scale(${zoom})`;
     zoomLabel.textContent = Math.round(zoom * 100) + ' %';
-    growCanvas();
+    renderAddButtons();
   }
   function setZoom(z) {
     zoom = z;
@@ -711,19 +717,22 @@
   let userUid = null, boardsRef = null, unsubBoards = null, boardsLoaded = false;
   let currentBoard = 'main';
   try { currentBoard = localStorage.getItem('pinnwandBoard') || 'main'; } catch (e) {}
-  let boardList = [{ id: 'main', name: 'Meine Pinnwand' }];
+  let boardList = [{ id: 'main', name: 'Pinnwand' }];
   const boardSelect = document.getElementById('boardSelect');
+  const boardTitle = document.getElementById('boardTitle');
   const boardDeleteBtn = document.getElementById('boardDelete');
   function renderBoardSelect() {
     boardSelect.innerHTML = '';
     boardList.forEach(b => {
       const o = document.createElement('option');
       o.value = b.id;
-      o.textContent = b.name;
+      o.textContent = b.name + '-Board';
       boardSelect.appendChild(o);
     });
     boardSelect.value = currentBoard;
     boardDeleteBtn.disabled = currentBoard === 'main';
+    const cur = boardList.find(b => b.id === currentBoard);
+    boardTitle.textContent = (cur ? cur.name : 'Pinnwand') + '-Board';
   }
   boardSelect.addEventListener('change', () => openBoard(boardSelect.value));
   document.getElementById('boardNew').addEventListener('click', () => {
@@ -765,21 +774,6 @@
   }
   menuToggle.addEventListener('click', () => setMenu(menuEl.classList.contains('hidden')));
   setMenu(!window.matchMedia('(max-width: 899px)').matches);
-
-  CATEGORIES.forEach((cat, i) => {
-    const chip = document.createElement('button');
-    chip.className = 'chip';
-    chip.textContent = cat.label;
-    chip.style.background = cat.color;
-    chip.title = 'Klicken zum Ein- oder Ausblenden';
-    chip.addEventListener('click', () => {
-      if (durationSelected.has(i)) durationSelected.delete(i);
-      else durationSelected.add(i);
-      updateFilter();
-    });
-    durationFilter.appendChild(chip);
-    durationChips[i] = chip;
-  });
 
   document.getElementById('showAll').addEventListener('click', () => {
     durationSelected.clear();
@@ -838,10 +832,11 @@
     document.getElementById('todayBtn').classList.toggle('on', todayOnly);
     durationChips.forEach((chip, i) => chip.classList.toggle('on', durationSelected.has(i)));
     renderGroupFilter();
-    if (!draggingNow) ensureSlots();
+    if (!draggingNow) normalizeRows();
     els.forEach((_, id) => applyNote(id));
     if (!draggingNow) sortDom();
-    growCanvas();
+    if (!draggingNow) renderAddButtons();
+    else growCanvas();
     renderArchive();
     renderChronik();
   }
@@ -893,7 +888,9 @@
       b.style.borderLeft = `14px solid ${c.color}`;
       if (i === cur) b.classList.add('active');
       b.addEventListener('click', () => {
-        notesRef.doc(id).update({ minutes: c.min });
+        const upd = { minutes: c.min };
+        if (i !== cur) upd.row = endRow(i); // Wechsel der Spalte: ans Ende der neuen Spalte
+        notesRef.doc(id).update(upd);
         closeDurMenu();
       });
       durMenu.appendChild(b);
@@ -1128,12 +1125,13 @@
       drag.offX = x - r.left;
       drag.offY = y - r.top;
       drag.free = true;
-      drag.cols = gridCols();
-      drag.start = currentSlots();
-      drag.slots = drag.start;
-      drag.target = null;
+      drag.col = null;
+      drag.row = null;
+      drag.plan = null;
       drag.h = drag.note.offsetHeight;
-      drag.hints = showSlotHints(drag.cols, drag.h, Math.max(...drag.start.values(), -1));
+      const maxEnd = Math.max(0, ...CATEGORIES.map((_, c) => endRow(c)));
+      drag.hints = showSlotHints(COLS, drag.h, maxEnd * COLS);
+      if (addLayer) { addLayer.remove(); addLayer = null; }
       drag.lifted = true;
       draggingNow = true;
       drag.note.classList.add('lifting');
@@ -1177,7 +1175,7 @@
   function finishDrag(e) {
     if (!drag || (e && e.pointerId !== drag.pointerId)) return;
     clearTimeout(drag.timer);
-    const { note, ph, lifted, id, free, slots, cols, hints } = drag;
+    const { note, ph, lifted, id, free, plan, hints } = drag;
     drag = null;
     scrollDirX = 0;
     scrollDirY = 0;
@@ -1188,29 +1186,33 @@
       note.classList.remove('lifting');
       note.style.zIndex = '';
       draggingNow = false;
-      if (!els.has(id)) return;
-      // Das Post-it rastet auf seinem Platz ein
-      if (slots && slots.has(id)) {
-        const p = slotPos(slots.get(id), cols);
-        note.style.left = p.x + 'px';
-        note.style.top = p.y + 'px';
-      }
-      if (slots && notesRef) {
-        const batch = firebase.firestore().batch();
-        let changed = 0;
-        slots.forEach((s, nid) => {
-          if (els.has(nid) && items.get(nid)?.slot !== s) {
-            batch.update(notesRef.doc(nid), { slot: s });
-            changed++;
-          }
-        });
-        if (changed) {
-          batch.commit().catch(err => {
-            statusEl.textContent = 'Position nicht gespeichert: ' + err.message;
-            statusEl.classList.add('error');
-          });
+      if (!plan || !els.has(id)) { renderAddButtons(); return; }
+      // Das Post-it rastet in seiner Spalte ein
+      const fin = plan.get(id);
+      const p = slotPos(absIndex(fin.col, fin.row), COLS);
+      note.style.left = p.x + 'px';
+      note.style.top = p.y + 'px';
+      const batch = firebase.firestore().batch();
+      let changed = 0;
+      plan.forEach((pos, nid) => {
+        const d = items.get(nid);
+        if (!d || !els.has(nid)) return;
+        const upd = {};
+        if (d.row !== pos.row) upd.row = pos.row;
+        // Wechsel in eine andere Spalte setzt die Dauer auf die Dauer dieser Spalte
+        if (nid === id && columnOf(d) !== pos.col) upd.minutes = CATEGORIES[pos.col].min;
+        if (Object.keys(upd).length) {
+          batch.update(notesRef.doc(nid), upd);
+          changed++;
         }
+      });
+      if (changed) {
+        batch.commit().catch(err => {
+          statusEl.textContent = 'Position nicht gespeichert: ' + err.message;
+          statusEl.classList.add('error');
+        });
       }
+      renderAddButtons();
       return;
     }
 
@@ -1311,8 +1313,8 @@
     }
   }
   function freePos(d, id) {
-    const s = slotOf(id) ?? currentSlots().get(id) ?? 0;
-    return slotPos(s, gridCols());
+    const r = typeof d.row === 'number' ? d.row : 0;
+    return slotPos(absIndex(columnOf(d), r), COLS);
   }
   // Verteilt die Post-its neu, wenn das gezogene Post-it auf Platz target kommt.
   // Ist der Platz frei, bleibt alles. Ist er besetzt, rücken die Post-its dahinter nur so weit nach, wie nötig.
@@ -1350,23 +1352,104 @@
     board.appendChild(layer);
     return layer;
   }
-  // Setzt die Position aller Post-its außer dem gerade gehaltenen
-  function applySlots(map, cols) {
-    map.forEach((s, id) => {
+  /* ===== Spalten: je Dauer-Art eine Spalte, lückenlos von oben nach unten ===== */
+  function absIndex(col, row) { return row * COLS + col; }
+  function columnOf(d) { return catIndex(d.minutes); }
+  function rowOf(id) {
+    const r = items.get(id)?.row;
+    return typeof r === 'number' ? r : Infinity;
+  }
+  // Post-its je Spalte in ihrer Reihenfolge (excludeId wird weggelassen)
+  function columnLists(excludeId) {
+    const lists = CATEGORIES.map(() => []);
+    activeIds().forEach(id => { if (id !== excludeId) lists[columnOf(items.get(id))].push(id); });
+    lists.forEach(list => list.sort((a, b) => {
+      const ra = rowOf(a), rb = rowOf(b);
+      if (ra !== rb) return ra < rb ? -1 : 1;
+      return cmpNotes(a, b);
+    }));
+    return lists;
+  }
+  // Erste freie Zeile einer Spalte (ans Ende)
+  function endRow(col) {
+    return activeIds().filter(id => columnOf(items.get(id)) === col).length;
+  }
+  // Schreibt die Zeilen neu, damit in keiner Spalte eine Lücke bleibt
+  function normalizeRows() {
+    if (!notesRef) return;
+    const lists = columnLists(null);
+    const batch = firebase.firestore().batch();
+    let changed = 0;
+    lists.forEach(list => list.forEach((id, r) => {
+      const d = items.get(id);
+      if (d.row !== r) {
+        batch.update(notesRef.doc(id), { row: r });
+        d.row = r;
+        changed++;
+      }
+    }));
+    if (changed) {
+      batch.commit().catch(err => {
+        statusEl.textContent = 'Reihenfolge nicht gespeichert: ' + err.message;
+        statusEl.classList.add('error');
+      });
+    }
+  }
+  // Spalte unter dem Mauszeiger oder Finger (Doppeltipp)
+  function colAtPointer(clientX) {
+    const cr = canvas.getBoundingClientRect();
+    const lx = (clientX - cr.left) / zoom;
+    return Math.min(COLS - 1, Math.max(0, Math.floor(lx / CELL_W)));
+  }
+  // Anordnung, wenn das gezogene Post-it in Spalte col an Zeile row landet
+  function planLayout(dragId, col, row) {
+    const lists = columnLists(dragId);
+    const list = lists[col];
+    list.splice(Math.max(0, Math.min(row, list.length)), 0, dragId);
+    const plan = new Map();
+    lists.forEach((l, c) => l.forEach((id, r) => plan.set(id, { col: c, row: r })));
+    return plan;
+  }
+  // Setzt die Positionen aller Post-its außer dem gerade gehaltenen
+  function applyPlan(plan) {
+    plan.forEach((pos, id) => {
       if (drag && drag.id === id) return;
       const el = els.get(id);
       if (!el) return;
-      const p = slotPos(s, cols);
+      const p = slotPos(absIndex(pos.col, pos.row), COLS);
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
     });
+  }
+  // Plus-Button am Ende jeder Spalte: legt ein Post-it mit der Dauer dieser Spalte an
+  function renderAddButtons() {
+    growCanvas();
+    if (addLayer) { addLayer.remove(); addLayer = null; }
+    if (draggingNow || !notesRef) return;
+    addLayer = document.createElement('div');
+    addLayer.className = 'slotLayer';
+    addLayer.style.transformOrigin = '0 0';
+    addLayer.style.transform = `scale(${zoom})`;
+    CATEGORIES.forEach((cat, c) => {
+      const p = slotPos(absIndex(c, endRow(c)), COLS);
+      const b = document.createElement('button');
+      b.className = 'addBtn';
+      b.textContent = '+';
+      b.title = `Neues Post-it (${cat.label})`;
+      b.style.left = p.x + 'px';
+      b.style.top = p.y + 'px';
+      b.style.background = cat.color;
+      b.addEventListener('click', () => createNote(c));
+      addLayer.appendChild(b);
+    });
+    board.appendChild(addLayer);
   }
 
   // Die Fläche wächst mit den Post-its (nur in der freien Ansicht)
   function growCanvas() {
     let h = board.clientHeight / zoom;
     canvas.querySelectorAll(':scope > .note').forEach(n => {
-      h = Math.max(h, n.offsetTop + n.offsetHeight + 40);
+      h = Math.max(h, n.offsetTop + n.offsetHeight + CELL_H);
     });
     canvas.style.width = LOGICAL_W + 'px';
     canvas.style.height = h + 'px';
@@ -1388,18 +1471,19 @@
       const ft = Math.max(0, (y - drag.offY - c.top) / zoom);
       drag.note.style.left = fl + 'px';
       drag.note.style.top = ft + 'px';
-      // Zielplatz: nächstliegender Platz zur oberen linken Ecke des Post-its
-      const col = Math.min(drag.cols - 1, Math.max(0, Math.round((fl - PAD) / CELL_W)));
+      // Zielspalte: die Spalte unter der linken Kante; Zeile: die nächstliegende
+      const col = Math.min(COLS - 1, Math.max(0, Math.round((fl - PAD) / CELL_W)));
       const row = Math.max(0, Math.round((ft - PAD) / CELL_H));
-      const target = row * drag.cols + col;
-      if (target !== drag.target) {
-        drag.target = target;
-        drag.slots = computeSlots(drag.start, drag.id, target);
-        const next = drag.slots;
-        animateReflow(() => applySlots(next, drag.cols));
+      if (col !== drag.col || row !== drag.row) {
+        drag.col = col;
+        drag.row = row;
+        const plan = planLayout(drag.id, col, row);
+        drag.plan = plan;
+        animateReflow(() => applyPlan(plan));
+        const fin = plan.get(drag.id);
         if (drag.hints) {
           drag.hints.querySelectorAll('.slotHint.on').forEach(h => h.classList.remove('on'));
-          const t = drag.hints.querySelector(`[data-slot="${target}"]`);
+          const t = drag.hints.querySelector(`[data-slot="${absIndex(fin.col, fin.row)}"]`);
           if (t) t.classList.add('on');
         }
       }
@@ -1507,17 +1591,17 @@
   }
 
   /* ===== 7. Neue Post-its: Doppeltipp auf die Fläche oder +-Button ===== */
-  function createNote() {
+  function createNote(col = 0) {
     if (!notesRef) return;
     const ref = notesRef.doc();
     pendingEdit = ref.id;
     ref.set({
       text: '',
-      minutes: CATEGORIES[0].min,
+      minutes: CATEGORIES[col].min,
       group: '',
       due: null,
       today: false,
-      slot: nextSlot(),
+      row: endRow(col),
       order: nextOrder(),
       archived: false,
       createdAt: Date.now()
@@ -1532,18 +1616,14 @@
     const close = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40;
     if (now - lastTap.t < 500 && close) {
       lastTap = { t: 0, x: 0, y: 0 };
-      createNote();
+      createNote(colAtPointer(e.clientX));
     } else {
       lastTap = { t: now, x: e.clientX, y: e.clientY };
     }
   });
 
-  const addFab = document.createElement('button');
-  addFab.id = 'addFab';
-  addFab.textContent = '+';
-  addFab.title = 'Neues Post-it';
-  document.body.appendChild(addFab);
-  addFab.addEventListener('click', createNote);
+  document.getElementById('archiveClose').addEventListener('click', () => archivePanel.classList.add('hidden'));
+  document.getElementById('chronikClose').addEventListener('click', () => chronikPanel.classList.add('hidden'));
 
   /* ===== 8. Ablage ===== */
   function renderArchive() {
